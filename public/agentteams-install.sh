@@ -1753,7 +1753,7 @@ wait_manager_ready() {
                     return 0
                 fi
                 ;;
-            hermes|deepseek-harness|codex)
+            hermes|deepseek-harness|codex|claudecode)
                 if ${DOCKER_CMD} exec "${CONTROLLER_CONTAINER}" agt get managers default -o json 2>/dev/null | grep -q '"ready"[[:space:]]*:[[:space:]]*true'; then
                     log "$(msg install.wait_ready.ok)"
                     return 0

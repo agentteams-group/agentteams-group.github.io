@@ -16,10 +16,10 @@ function bash(code, env = {}) {
 }
 
 test('Bash selects the shared image for every requested Manager runtime', () => {
-  for (const [runtime, expected] of [['qwenpaw','qwen'],['openclaw','openclaw'],['hermes','hermes'],['deepseek-harness','dsh'],['codex','codex']]) {
+  for (const [runtime, expected] of [['qwenpaw','qwen'],['openclaw','openclaw'],['hermes','hermes'],['deepseek-harness','dsh'],['codex','codex'],['claudecode','claudecode']]) {
     const result = bash(`${fn('manager_image_for_runtime')}; manager_image_for_runtime ${runtime}`, {
       MANAGER_IMAGE: 'openclaw', MANAGER_QWENPAW_IMAGE: 'qwen', HERMES_WORKER_IMAGE: 'hermes',
-      DEEPSEEK_HARNESS_WORKER_IMAGE: 'dsh', CODEX_WORKER_IMAGE: 'codex',
+      DEEPSEEK_HARNESS_WORKER_IMAGE: 'dsh', CODEX_WORKER_IMAGE: 'codex', CLAUDECODE_WORKER_IMAGE: 'claudecode',
     });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, expected);
@@ -37,7 +37,7 @@ test('Bash wizard offers Hermes, DeepSeek and Codex while preserving the existin
 });
 
 test('new Harnesses wait for Controller readiness rather than a live process', () => {
-  for (const runtime of ['hermes','deepseek-harness','codex']) {
+  for (const runtime of ['hermes','deepseek-harness','codex','claudecode']) {
     for (const ready of ['true','false']) {
       const result = bash(`DOCKER_CMD=mock_docker; mock_docker(){ case "$*" in *'agt get managers default -o json') printf '{"ready":${ready}}';; *) exit 90;; esac; }; sleep(){ :; }; ${fn('wait_manager_ready')}; wait_manager_ready test-manager`, {
         AGENTTEAMS_MANAGER_RUNTIME: runtime, AGENTTEAMS_READY_TIMEOUT: '1', CONTROLLER_CONTAINER: 'test-controller',
@@ -145,8 +145,8 @@ test('PowerShell selects shared images and checks the Manager ready flag', { ski
     $end=$source.IndexOf('    $portPrefix =', $start)
     $block=$source.Substring($start,$end-$start)
     $script:MANAGER_IMAGE='openclaw'; $script:MANAGER_QWENPAW_IMAGE='qwen'
-    $script:HERMES_WORKER_IMAGE='hermes'; $script:DEEPSEEK_HARNESS_WORKER_IMAGE='deepseek-harness'; $script:CODEX_WORKER_IMAGE='codex'
-    foreach($runtime in @('hermes','deepseek-harness','codex')) {
+    $script:HERMES_WORKER_IMAGE='hermes'; $script:DEEPSEEK_HARNESS_WORKER_IMAGE='deepseek-harness'; $script:CODEX_WORKER_IMAGE='codex'; $script:CLAUDECODE_WORKER_IMAGE='claudecode'
+    foreach($runtime in @('hermes','deepseek-harness','codex','claudecode')) {
       $config=@{MANAGER_RUNTIME=$runtime}; Invoke-Expression $block
       if($managerImage -ne $runtime){throw "Wrong image for $runtime : $managerImage"}
     }
@@ -155,7 +155,7 @@ test('PowerShell selects shared images and checks the Manager ready flag', { ski
     function Write-Log {} ; function Get-Msg { param($key) $key }; function Start-Sleep {}
     function Exit-Script {throw 'Not ready'}
     function docker { if(($args -join ' ') -notlike '*agt get managers default -o json'){throw 'Wrong readiness probe'}; $global:LASTEXITCODE=0; '{"ready":'+$script:Ready+'}' }
-    foreach($runtime in @('hermes','deepseek-harness','codex')) {
+    foreach($runtime in @('hermes','deepseek-harness','codex','claudecode')) {
       $script:config=@{MANAGER_RUNTIME=$runtime}; $script:CONTROLLER_CONTAINER='test-controller'
       $script:Ready='true'; if(-not (Wait-ManagerReady -Container test-manager -Timeout 1)){throw 'Not ready'}
       $script:Ready='false'; $failed=$false

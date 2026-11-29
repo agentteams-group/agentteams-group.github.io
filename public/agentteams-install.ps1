@@ -1042,7 +1042,7 @@ function Wait-ManagerReady {
                         return $true
                     }
                 }
-                { $_ -in @("hermes", "deepseek-harness", "codex") } {
+                { $_ -in @("hermes", "deepseek-harness", "codex", "claudecode") } {
                     $result = docker exec $script:CONTROLLER_CONTAINER agt get managers default -o json 2>$null
                     if ($LASTEXITCODE -eq 0 -and $result -match '"ready"\s*:\s*true') {
                         Write-Log (Get-Msg "install.wait_ready.ok")
