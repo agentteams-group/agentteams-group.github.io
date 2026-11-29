@@ -53,6 +53,7 @@
 #   AGENTTEAMS_INSTALL_HERMES_WORKER_IMAGE Override hermes worker image (e.g., local build)
 #   AGENTTEAMS_INSTALL_DEEPSEEK_HARNESS_WORKER_IMAGE Override experimental DeepSeek Harness worker image
 #   AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE Override Codex worker image
+#   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
 #   AGENTTEAMS_NACOS_REGISTRY_URI          Default Nacos registry URI for Worker market search/import
 #                                      (default: nacos://market.agentteams.io:80/public)
 #   AGENTTEAMS_NACOS_USERNAME              Default Nacos username for nacos:// package imports (optional)
@@ -1448,6 +1449,10 @@ resolve_image_tags() {
     OPENHUMAN_WORKER_IMAGE="${AGENTTEAMS_INSTALL_OPENHUMAN_WORKER_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-harness-openhuman:${AGENTTEAMS_VERSION}}"
     DEEPSEEK_HARNESS_WORKER_IMAGE="${AGENTTEAMS_INSTALL_DEEPSEEK_HARNESS_WORKER_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-harness-deepseek:${_deepseek_version}}"
     CODEX_WORKER_IMAGE="${AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE:-${AGENTTEAMS_CODEX_WORKER_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-harness-codex:${_codex_version}}}"
+    CLAUDECODE_WORKER_IMAGE="${AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE:-}"
+    if [ -z "${CLAUDECODE_WORKER_IMAGE}" ] && [[ "${AGENTTEAMS_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] && ! _ver_lt "${AGENTTEAMS_VERSION}" v1.2.9; then
+        CLAUDECODE_WORKER_IMAGE="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-harness-claudecode:${AGENTTEAMS_VERSION}"
+    fi
     # Historical releases keep their original repositories; explicit images stay pinned.
     case "${AGENTTEAMS_VERSION}" in
         latest|local-*|sha-*) ;;
@@ -1503,6 +1508,7 @@ manager_image_for_runtime() {
         hermes) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${HERMES_WORKER_IMAGE}}" ;;
         deepseek-harness) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${DEEPSEEK_HARNESS_WORKER_IMAGE}}" ;;
         codex) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${CODEX_WORKER_IMAGE}}" ;;
+        claudecode) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${CLAUDECODE_WORKER_IMAGE}}" ;;
         openhuman) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${OPENHUMAN_WORKER_IMAGE}}" ;;
         *) printf '%s' "${MANAGER_IMAGE}" ;;
     esac
@@ -4725,6 +4731,7 @@ AGENTTEAMS_HERMES_WORKER_IMAGE=${HERMES_WORKER_IMAGE}
 AGENTTEAMS_OPENHUMAN_WORKER_IMAGE=${OPENHUMAN_WORKER_IMAGE}
 AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=${DEEPSEEK_HARNESS_WORKER_IMAGE}
 AGENTTEAMS_CODEX_WORKER_IMAGE=${CODEX_WORKER_IMAGE}
+AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=${CLAUDECODE_WORKER_IMAGE}
 
 # Default Worker runtime (qwenpaw | openclaw | hermes | copaw | deepseek-harness [experimental])
 AGENTTEAMS_DEFAULT_WORKER_RUNTIME=${AGENTTEAMS_DEFAULT_WORKER_RUNTIME:-codex}
@@ -5021,6 +5028,7 @@ CREDEOF
             -e "${_ctrl_env_prefix}OPENHUMAN_WORKER_IMAGE=${OPENHUMAN_WORKER_IMAGE}"
             -e "${_ctrl_env_prefix}DEEPSEEK_HARNESS_WORKER_IMAGE=${DEEPSEEK_HARNESS_WORKER_IMAGE}"
             -e "${_ctrl_env_prefix}CODEX_WORKER_IMAGE=${CODEX_WORKER_IMAGE}"
+            -e "${_ctrl_env_prefix}CLAUDECODE_WORKER_IMAGE=${CLAUDECODE_WORKER_IMAGE}"
             -e "${_ctrl_env_prefix}MATRIX_DOMAIN=${_matrix_domain}"
             -e "${_ctrl_env_prefix}ELEMENT_HOMESERVER_URL=http://127.0.0.1:${AGENTTEAMS_PORT_GATEWAY}"
             -e "${_ctrl_env_prefix}MATRIX_URL=http://127.0.0.1:6167"
@@ -5267,6 +5275,7 @@ CREDEOF
                     -e AGENTTEAMS_OPENHUMAN_WORKER_IMAGE="${OPENHUMAN_WORKER_IMAGE}" \
                     -e AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE="${DEEPSEEK_HARNESS_WORKER_IMAGE}" \
                     -e AGENTTEAMS_CODEX_WORKER_IMAGE="${CODEX_WORKER_IMAGE}" \
+                    -e AGENTTEAMS_CLAUDECODE_WORKER_IMAGE="${CLAUDECODE_WORKER_IMAGE}" \
                     ${AGENTTEAMS_PROXY_ALLOWED_REGISTRIES:+-e AGENTTEAMS_PROXY_ALLOWED_REGISTRIES="${AGENTTEAMS_PROXY_ALLOWED_REGISTRIES}"} \
                     --restart unless-stopped \
                     "${_proxy_image}"

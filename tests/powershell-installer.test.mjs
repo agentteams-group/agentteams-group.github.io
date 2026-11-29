@@ -33,7 +33,7 @@ function resolvedImages(installer, overrides = {}) {
     $script:AGENTTEAMS_REGISTRY='example.invalid'
     Invoke-Expression $source.Substring($start,$end-$start)
     $values=@{version=$script:AGENTTEAMS_VERSION}
-    foreach($name in @('WORKER_IMAGE','QWENPAW_WORKER_IMAGE','HERMES_WORKER_IMAGE','DEEPSEEK_HARNESS_WORKER_IMAGE','OPENHUMAN_WORKER_IMAGE','CODEX_WORKER_IMAGE','MANAGER_IMAGE','MANAGER_QWENPAW_IMAGE')) {
+    foreach($name in @('WORKER_IMAGE','QWENPAW_WORKER_IMAGE','HERMES_WORKER_IMAGE','DEEPSEEK_HARNESS_WORKER_IMAGE','OPENHUMAN_WORKER_IMAGE','CODEX_WORKER_IMAGE','MANAGER_IMAGE','MANAGER_QWENPAW_IMAGE','CLAUDECODE_WORKER_IMAGE')) {
       $values[$name]=(Get-Variable -Scope Script -Name $name).Value
     }
     $values | ConvertTo-Json -Compress
@@ -54,6 +54,14 @@ test('PowerShell resolves six Harness defaults after promotion or an explicit Co
   }
 });
 
+test('PowerShell wires the published Claude Code image while retaining overrides', { skip: !hasPowerShell }, () => {
+  assert.equal(resolvedImages(source, { AGENTTEAMS_VERSION: 'v1.2.8' }).CLAUDECODE_WORKER_IMAGE, '');
+  assert.equal(resolvedImages(source, { AGENTTEAMS_VERSION: 'v1.2.9' }).CLAUDECODE_WORKER_IMAGE,
+    'example.invalid/agentteams/agentteams-harness-claudecode:v1.2.9');
+  assert.equal(resolvedImages(source, { AGENTTEAMS_VERSION: 'v1.2.9', AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE: 'custom.invalid/claude:pinned' }).CLAUDECODE_WORKER_IMAGE,
+    'custom.invalid/claude:pinned');
+});
+
 test('PowerShell promotion preserves historical defaults and explicit runtime or image overrides', { skip: !hasPowerShell }, () => {
   const promoted = prepareCoreInstaller(source, 'ps1', metadata.version, 'v9.8.7');
   const legacy = resolvedImages(promoted, { AGENTTEAMS_VERSION: 'v1.2.6' });
@@ -63,7 +71,7 @@ test('PowerShell promotion preserves historical defaults and explicit runtime or
   const versions = resolvedImages(promoted, { AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_VERSION: 'v1.2.4', AGENTTEAMS_CODEX_WORKER_VERSION: 'v1.2.5' });
   assert.equal(versions.DEEPSEEK_HARNESS_WORKER_IMAGE, 'example.invalid/agentteams/agentteams-harness-deepseek:v1.2.4');
   assert.equal(versions.CODEX_WORKER_IMAGE, 'example.invalid/agentteams/agentteams-harness-codex:v1.2.5');
-  const names = ['WORKER_IMAGE', 'QWENPAW_WORKER_IMAGE', 'HERMES_WORKER_IMAGE', 'DEEPSEEK_HARNESS_WORKER_IMAGE', 'OPENHUMAN_WORKER_IMAGE', 'CODEX_WORKER_IMAGE', 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE'];
+  const names = ['WORKER_IMAGE', 'QWENPAW_WORKER_IMAGE', 'HERMES_WORKER_IMAGE', 'DEEPSEEK_HARNESS_WORKER_IMAGE', 'OPENHUMAN_WORKER_IMAGE', 'CODEX_WORKER_IMAGE', 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE', 'CLAUDECODE_WORKER_IMAGE'];
   const overrides = Object.fromEntries(names.map((name) => [`AGENTTEAMS_INSTALL_${name}`, `custom.invalid/${name}:pinned`]));
   const images = resolvedImages(promoted, overrides);
   for (const name of names) assert.equal(images[name], overrides[`AGENTTEAMS_INSTALL_${name}`]);

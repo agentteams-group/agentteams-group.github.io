@@ -48,6 +48,7 @@
 #   AGENTTEAMS_INSTALL_OPENHUMAN_WORKER_IMAGE Override OpenHuman worker image (e.g., local build)
 #   AGENTTEAMS_INSTALL_DEEPSEEK_HARNESS_WORKER_IMAGE Override experimental DeepSeek Harness worker image
 #   AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE Override Codex worker image
+#   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
 #   AGENTTEAMS_PORT_GATEWAY       Host port for Higress gateway (default: 18080)
 #   AGENTTEAMS_PORT_CONSOLE       Host port for Higress console (default: 18001)
 #   AGENTTEAMS_PORT_ELEMENT_WEB   Host port for Element Web direct access (default: 18088)
@@ -1309,6 +1310,7 @@ AGENTTEAMS_HERMES_WORKER_IMAGE=$($Config.HERMES_WORKER_IMAGE)
 AGENTTEAMS_OPENHUMAN_WORKER_IMAGE=$($Config.OPENHUMAN_WORKER_IMAGE)
 AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=$($Config.DEEPSEEK_HARNESS_WORKER_IMAGE)
 AGENTTEAMS_CODEX_WORKER_IMAGE=$($Config.CODEX_WORKER_IMAGE)
+AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($Config.CLAUDECODE_WORKER_IMAGE)
 
 # Manager runtime (qwenpaw | openclaw | copaw | hermes | deepseek-harness | codex)
 AGENTTEAMS_MANAGER_RUNTIME=$($Config.MANAGER_RUNTIME)
@@ -2934,6 +2936,13 @@ function Install-Manager {
         "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-harness-openhuman:$($script:AGENTTEAMS_VERSION)"
     }
     $coreVersionMatch = [regex]::Match($script:AGENTTEAMS_VERSION, '^v?(\d+\.\d+\.\d+)')
+    $script:CLAUDECODE_WORKER_IMAGE = if ($env:AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE) {
+        $env:AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE
+    } elseif ($coreVersionMatch.Success -and [version]$coreVersionMatch.Groups[1].Value -ge [version]'1.2.9') {
+        "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-harness-claudecode:$($script:AGENTTEAMS_VERSION)"
+    } else {
+        ""
+    }
     if ($coreVersionMatch.Success -and [version]$coreVersionMatch.Groups[1].Value -lt [version]'1.2.7') {
         if (-not $env:AGENTTEAMS_INSTALL_WORKER_IMAGE) { $script:WORKER_IMAGE = $script:WORKER_IMAGE.Replace('agentteams-harness-openclaw', 'agentteams-worker') }
         if (-not $env:AGENTTEAMS_INSTALL_QWENPAW_WORKER_IMAGE) { $script:QWENPAW_WORKER_IMAGE = $script:QWENPAW_WORKER_IMAGE.Replace('agentteams-harness-qwenpaw', 'agentteams-qwenpaw-worker') }
@@ -3049,6 +3058,7 @@ function Install-Manager {
     $config.HERMES_WORKER_IMAGE = $script:HERMES_WORKER_IMAGE
     $config.DEEPSEEK_HARNESS_WORKER_IMAGE = $script:DEEPSEEK_HARNESS_WORKER_IMAGE
     $config.CODEX_WORKER_IMAGE = $script:CODEX_WORKER_IMAGE
+    $config.CLAUDECODE_WORKER_IMAGE = $script:CLAUDECODE_WORKER_IMAGE
     $config.MANAGER_QWENPAW_IMAGE = $script:MANAGER_QWENPAW_IMAGE
     $config.MANAGER_COPAW_IMAGE = $script:MANAGER_COPAW_IMAGE
 
@@ -3072,6 +3082,7 @@ function Install-Manager {
         "hermes" { if ($env:AGENTTEAMS_INSTALL_MANAGER_IMAGE) { $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE } else { $script:HERMES_WORKER_IMAGE } }
         "deepseek-harness" { if ($env:AGENTTEAMS_INSTALL_MANAGER_IMAGE) { $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE } else { $script:DEEPSEEK_HARNESS_WORKER_IMAGE } }
         "codex" { if ($env:AGENTTEAMS_INSTALL_MANAGER_IMAGE) { $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE } else { $script:CODEX_WORKER_IMAGE } }
+        "claudecode" { if ($env:AGENTTEAMS_INSTALL_MANAGER_IMAGE) { $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE } else { $script:CLAUDECODE_WORKER_IMAGE } }
         default { $script:MANAGER_IMAGE }
     }
     $portPrefix = if ($config.LOCAL_ONLY -eq "1") { "127.0.0.1:" } else { "" }
@@ -3146,6 +3157,7 @@ function Install-Manager {
                     -e "AGENTTEAMS_HERMES_WORKER_IMAGE=$($script:HERMES_WORKER_IMAGE)" `
                     -e "AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=$($script:DEEPSEEK_HARNESS_WORKER_IMAGE)" `
                     -e "AGENTTEAMS_CODEX_WORKER_IMAGE=$($script:CODEX_WORKER_IMAGE)" `
+                    -e "AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($script:CLAUDECODE_WORKER_IMAGE)" `
                     -e "AGENTTEAMS_DEFAULT_WORKER_RUNTIME=$($script:config.DEFAULT_WORKER_RUNTIME)" `
                     $(if ($config.PROXY_ALLOWED_REGISTRIES) { @("-e", "AGENTTEAMS_PROXY_ALLOWED_REGISTRIES=$($config.PROXY_ALLOWED_REGISTRIES)") }) `
                     --restart unless-stopped `
@@ -3469,6 +3481,7 @@ function Install-Manager {
             "-e", "AGENTTEAMS_HERMES_WORKER_IMAGE=$($script:HERMES_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=$($script:DEEPSEEK_HARNESS_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_CODEX_WORKER_IMAGE=$($script:CODEX_WORKER_IMAGE)",
+            "-e", "AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($script:CLAUDECODE_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_MATRIX_DOMAIN=$matrixDomain",
             "-e", "AGENTTEAMS_ELEMENT_HOMESERVER_URL=http://127.0.0.1:$($config.PORT_GATEWAY)",
             "-e", "AGENTTEAMS_MATRIX_URL=http://127.0.0.1:6167",
