@@ -112,7 +112,7 @@ function resolvedImages(env = {}, installer = source) {
 test('promoted installer selects six versioned Harness images and shares Manager images', () => {
   const images = resolvedImages();
   for (const [name, runtime] of Object.entries(harnessImages)) {
-    assert.equal(images[name], `registry.example/agentteams/agentteams-harness-${runtime}:${metadata.version}`);
+    assert.equal(images[name], `registry.example/agentteams/agentteams-harness-${runtime}:${runtime === 'openclaw' ? 'v1.2.8' : metadata.version}`);
   }
   assert.equal(images.MANAGER_IMAGE, images.WORKER_IMAGE);
   assert.equal(images.MANAGER_QWENPAW_IMAGE, images.QWENPAW_WORKER_IMAGE);

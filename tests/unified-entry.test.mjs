@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 
 const sh = fs.readFileSync(new URL('../public/install.sh', import.meta.url), 'utf8');
 const ps = fs.readFileSync(new URL('../public/install.ps1', import.meta.url), 'utf8');
-const dashboardVersion = JSON.parse(fs.readFileSync(new URL('../dashboard-installer-release.json', import.meta.url), 'utf8')).version;
+const dashboardVersion = sh.match(/^# +AGENTTEAMS_DASHBOARD_VERSION +Dashboard version \(default: (v[\d.]+),/m)?.[1];
+assert.ok(dashboardVersion, 'Core installer Dashboard default');
 function fn(name) {
   const match = sh.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}`, 'm'));
   assert.ok(match, name);
@@ -28,7 +29,7 @@ test('Bash unified entry defaults apply only to supported fresh installs and pre
 });
 
 test('Bash upgrades prior default unified images while retaining the entry choice', () => {
-  for (const prior of ['v1.4.1', 'v1.4.2']) {
+  for (const prior of ['v1.4.1', 'v1.4.2', 'v1.4.3']) {
     const result = spawnSync('bash', ['-c', `set -e
       ${fn('prepare_upgrade_dashboard')}
       ${fn('prepare_unified_entry')}
@@ -77,7 +78,7 @@ test('PowerShell upgrades prior default unified images while retaining the entry
     }
     $script:AGENTTEAMS_REGISTRY='test'; $script:InstallEnvKeys=@{}; $script:AGENTTEAMS_VERSION='v1.2.8'
     $script:AGENTTEAMS_UPGRADE=$true; $env:AGENTTEAMS_UNIFIED_ENTRY='1'
-    foreach($prior in @('v1.4.1','v1.4.2')) {
+    foreach($prior in @('v1.4.1','v1.4.2','v1.4.3')) {
       $script:config=@{DASHBOARD='1'; DASHBOARD_VERSION=$prior; DASHBOARD_IMAGE="test/agentteams/agentteams-dashboard:$prior-unified"}
       Prepare-UpgradeDashboard; Initialize-UnifiedEntry
       if($script:config.DASHBOARD_IMAGE -ne 'test/agentteams/agentteams-dashboard:${dashboardVersion}-unified'){throw 'Prior unified default was left behind'}

@@ -1,5 +1,5 @@
 #!/usr/bin/env powershell
-# AgentTeams website stable installer: v1.2.8
+# AgentTeams website stable installer: v1.2.9
 # Maintained in: https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install.ps1
 # Originally imported from: https://github.com/agentscope-ai/AgentTeams/blob/d9d39d8ec7caf1f98bfd6c801bf43dd477aa1208/install/agentteams-install.ps1
 # Modified: pin the default release and stop on missing versioned embedded images.
@@ -81,7 +81,7 @@ param(
 
 $script:InstallEnvKeys = @{}
 foreach ($key in [Environment]::GetEnvironmentVariables('Process').Keys) { $script:InstallEnvKeys[$key] = $true }
-$script:AGENTTEAMS_KNOWN_STABLE_VERSION = "v1.2.8"
+$script:AGENTTEAMS_KNOWN_STABLE_VERSION = "v1.2.9"
 $script:AGENTTEAMS_VERSION = if ($env:AGENTTEAMS_VERSION) { $env:AGENTTEAMS_VERSION } else { $script:AGENTTEAMS_KNOWN_STABLE_VERSION }
 $script:AGENTTEAMS_DEEPSEEK_HARNESS_MIN_VERSION = "v1.2.4"
 $script:AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_VERSION = $env:AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_VERSION
@@ -1875,10 +1875,10 @@ function Prepare-UpgradeDashboard {
     if ($script:InstallEnvKeys.ContainsKey('AGENTTEAMS_DASHBOARD_VERSION') -or $script:InstallEnvKeys.ContainsKey('AGENTTEAMS_DASHBOARD_IMAGE')) { return }
     $oldVersion = $script:config.DASHBOARD_VERSION
     $oldImage = $script:config.DASHBOARD_IMAGE
-    if ($oldVersion -in @($null, '', 'v1.2.4', 'v1.3.1', 'v1.4.0', 'v1.4.1', 'v1.4.2') -and
+    if ($oldVersion -in @($null, '', 'v1.2.4', 'v1.3.1', 'v1.4.0', 'v1.4.1', 'v1.4.2', 'v1.4.3') -and
         (-not $oldImage -or $oldImage -in @("$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:$oldVersion", "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:$oldVersion-unified"))) {
-        $script:config.DASHBOARD_VERSION = 'v1.4.3'
-        $script:config.DASHBOARD_IMAGE = "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:v1.4.3"
+        $script:config.DASHBOARD_VERSION = 'v1.4.4'
+        $script:config.DASHBOARD_IMAGE = "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:v1.4.4"
         $env:AGENTTEAMS_DASHBOARD_VERSION = $script:config.DASHBOARD_VERSION
         $env:AGENTTEAMS_DASHBOARD_IMAGE = $script:config.DASHBOARD_IMAGE
     }
@@ -3057,7 +3057,7 @@ function Install-Manager {
         if ($null -ne $value) { $config[$key] = $value }
     }
     if (-not $config.DASHBOARD) { $config.DASHBOARD = '1' }
-    if (-not $config.DASHBOARD_VERSION) { $config.DASHBOARD_VERSION = 'v1.4.3' }
+    if (-not $config.DASHBOARD_VERSION) { $config.DASHBOARD_VERSION = 'v1.4.4' }
     if (-not $config.PORT_DASHBOARD) { $config.PORT_DASHBOARD = '13000' }
     Initialize-UnifiedEntry
 
@@ -3994,7 +3994,7 @@ function Wait-UnifiedEntry {
 function Start-AgentTeamsDashboard {
     $script:AGENTTEAMS_DASHBOARD_READY = $false
     if ($script:config.DASHBOARD -eq '0' -or $script:AGENTTEAMS_USE_EMBEDDED -ne '1') { return }
-    $version = if ($script:config.DASHBOARD_VERSION) { $script:config.DASHBOARD_VERSION } else { 'v1.4.3' }
+    $version = if ($script:config.DASHBOARD_VERSION) { $script:config.DASHBOARD_VERSION } else { 'v1.4.4' }
     $image = if ($script:config.DASHBOARD_IMAGE) { $script:config.DASHBOARD_IMAGE } else { "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:$version" }
     $port = if ($script:config.PORT_DASHBOARD) { $script:config.PORT_DASHBOARD } else { '13000' }
     $bindAddress = if ($script:config.LOCAL_ONLY -eq '0') { '0.0.0.0' } else { '127.0.0.1' }
