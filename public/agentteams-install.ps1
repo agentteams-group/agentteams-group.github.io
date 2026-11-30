@@ -392,6 +392,13 @@ $script:Messages = @{
     "upgrade.summary" = @{ zh = "保留数据升级：{0} → {1}。保留账号、模型配置、聊天记录和工作空间；核心服务将短暂中断。"; en = "Upgrade with data preserved: {0} → {1}. Accounts, models, messages and workspaces are retained; core services will briefly restart." }
     "upgrade.confirm" = @{ zh = "继续升级？[Y/n]"; en = "Continue upgrading? [Y/n]" }
     "upgrade.recovered" = @{ zh = "已从现有容器恢复安装配置，将复用原数据卷和工作空间。"; en = "Recovered settings from the existing container; original storage and workspace will be reused." }
+    "upgrade.storage_missing" = @{ zh = "当前容器环境找不到数据卷或目录 {0}，来自旧配置 {1}。若切换过 Docker 环境，请切回原环境后重试。"; en = "The current container environment cannot find the data volume or directory {0} referenced by {1}. If you switched Docker environments, switch back and retry." }
+    "upgrade.storage_unavailable" = @{ zh = "无法读取当前容器环境的状态。请确认 Docker 已启动且可访问，再重试。"; en = "Cannot inspect the current container environment. Check that Docker is running and accessible, then retry." }
+    "upgrade.stale_blocked" = @{ zh = "当前仍有这套安装的容器或数据卷。请恢复原数据，或使用独立的资源名称和端口全新安装。"; en = "Containers or volumes for this installation are still present. Restore the original data, or install with a separate resource prefix and ports." }
+    "upgrade.stale_confirmation" = @{ zh = "如果已确认旧数据被清理，输入 fresh 备份旧配置并继续全新安装。直接回车退出。"; en = "If you have confirmed that the old data was removed, type fresh to back up the old configuration and continue with a fresh installation. Press Enter to exit." }
+    "upgrade.stale_non_interactive" = @{ zh = "若确认旧数据已清理，请交互运行安装脚本，备份旧配置后继续全新安装。"; en = "If the old data was removed, run the installer interactively to back up the old configuration and continue." }
+    "upgrade.stale_backup_failed" = @{ zh = "无法备份旧配置 {0}，安装已停止。"; en = "Could not back up the old configuration {0}. Installation stopped." }
+    "upgrade.stale_backed_up" = @{ zh = "旧配置已备份到 {0}。全新安装的工作区为 {1}。"; en = "Old configuration backed up to {0}. The fresh installation workspace is {1}." }
     "upgrade.recovery_failed" = @{ zh = "发现已有安装数据，但无法完整恢复配置。已停止，不会清理或替换原数据。请恢复 agentteams-manager.env 后重试。"; en = "Existing data found, but configuration could not be fully recovered. Stopped without deleting or replacing data. Restore agentteams-manager.env and retry." }
     # --- Timezone detection messages ---
     "tz.warning.title" = @{ zh = "无法自动检测时区。"; en = "Could not detect timezone automatically." }
@@ -1923,9 +1930,47 @@ function Recover-ExistingInstall {
     Write-Log (Get-Msg 'upgrade.recovered')
 }
 
+function Initialize-StaleConfig {
+    param([string]$EnvPath)
+    if (-not (Test-Path -LiteralPath $EnvPath -PathType Leaf)) { return $false }
+    $savedData = Get-Content -LiteralPath $EnvPath -ErrorAction Stop |
+        Where-Object { $_ -cmatch '^AGENTTEAMS_DATA_DIR=' } | Select-Object -Last 1
+    $dataDir = $savedData -creplace '^AGENTTEAMS_DATA_DIR=', ''
+    if (-not $dataDir -or (Test-Path -LiteralPath $dataDir)) { return $false }
+
+    $volumes = @(docker volume ls --format '{{.Name}}')
+    if ($LASTEXITCODE -ne 0) { throw (Get-Msg 'upgrade.storage_unavailable') }
+    if ($volumes -ccontains $dataDir) { return $false }
+    Write-Log (Get-Msg 'upgrade.storage_missing' -f $dataDir, $EnvPath)
+    $names = @(docker ps -a --format '{{.Names}}')
+    if ($LASTEXITCODE -ne 0) { throw (Get-Msg 'upgrade.storage_unavailable') }
+    if ($names -ccontains $script:CONTROLLER_CONTAINER -or $names -ccontains $script:MANAGER_CONTAINER -or
+        $names -ccontains $script:DASHBOARD_CONTAINER -or ($names -clike "$($script:WORKER_CONTAINER_PREFIX)*") -or
+        $volumes -ccontains $script:DEFAULT_DATA_VOLUME -or $volumes -ccontains $script:DASHBOARD_VOLUME -or
+        $env:AGENTTEAMS_DATA_DIR) {
+        throw (Get-Msg 'upgrade.stale_blocked')
+    }
+    if ($script:AGENTTEAMS_NON_INTERACTIVE) { throw (Get-Msg 'upgrade.stale_non_interactive') }
+    if ((Read-Host (Get-Msg 'upgrade.stale_confirmation')) -cne 'fresh') {
+        Write-Log (Get-Msg 'install.existing.cancelled')
+        exit 0
+    }
+
+    $backup = "$EnvPath.backup.$([guid]::NewGuid().ToString('N'))"
+    $savedEnv = Join-Path $backup (Split-Path -Leaf $EnvPath)
+    try {
+        New-Item -ItemType Directory -Path $backup -ErrorAction Stop | Out-Null
+        Move-Item -LiteralPath $EnvPath -Destination $savedEnv -ErrorAction Stop
+    } catch { throw (Get-Msg 'upgrade.stale_backup_failed' -f $EnvPath) }
+    $script:config.WORKSPACE_DIR = "$backup-workspace"
+    Write-Log (Get-Msg 'upgrade.stale_backed_up' -f $savedEnv, $script:config.WORKSPACE_DIR)
+    return $true
+}
+
 function Step-Existing {
     # This step is skipped when env file doesn't exist
     Write-Log (Get-Msg "install.existing.detected" -f $script:AGENTTEAMS_ENV_FILE)
+    if (Initialize-StaleConfig $script:AGENTTEAMS_ENV_FILE) { return }
 
     $runningManager = docker ps --format "{{.Names}}" 2>$null | Select-String "^$($script:MANAGER_CONTAINER)$"
     $runningWorkers = docker ps --format "{{.Names}}" 2>$null | Select-String "^$($script:WORKER_CONTAINER_PREFIX)"
