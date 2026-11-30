@@ -95,7 +95,7 @@ const harnessImages = {
   CODEX_WORKER_IMAGE: 'codex',
 };
 function resolvedImages(env = {}, installer = source) {
-  const names = [...Object.keys(harnessImages), 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE'];
+  const names = [...Object.keys(harnessImages), 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE', 'CLAUDECODE_WORKER_IMAGE'];
   const result = shell(`${installer.slice(0, installer.indexOf('\n_normalize_version()')).replace('website_main() {\n', '')}
     ${shellFunction('_normalize_version', installer)}
     ${shellFunction('_ver_lt', installer)}
@@ -139,9 +139,17 @@ test('runtime version overrides and historical Core image defaults remain availa
   assert.equal(legacy.CODEX_WORKER_IMAGE, 'registry.example/agentteams/agentteams-harness-codex:v0.1.0');
 });
 
+test('Claude Code image follows the first supported Core release or an explicit override', () => {
+  assert.equal(resolvedImages({ AGENTTEAMS_VERSION: 'v1.2.8' }).CLAUDECODE_WORKER_IMAGE, '');
+  assert.equal(resolvedImages({ AGENTTEAMS_VERSION: 'v1.2.9' }).CLAUDECODE_WORKER_IMAGE,
+    'registry.example/agentteams/agentteams-harness-claudecode:v1.2.9');
+  assert.equal(resolvedImages({ AGENTTEAMS_VERSION: 'v1.2.9', AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE: 'custom.example/claude:pinned' }).CLAUDECODE_WORKER_IMAGE,
+    'custom.example/claude:pinned');
+});
+
 test('promoted Harness defaults retain all explicit Worker and Manager image overrides', () => {
   const overrides = Object.fromEntries(
-    [...Object.keys(harnessImages), 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE']
+    [...Object.keys(harnessImages), 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE', 'CLAUDECODE_WORKER_IMAGE']
       .map((name) => [`AGENTTEAMS_INSTALL_${name}`, `custom.example/${name.toLowerCase()}:pinned`]),
   );
   const images = resolvedImages(overrides);
