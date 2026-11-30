@@ -181,3 +181,84 @@ test('PowerShell Dashboard passes resolved names and volume paths to Docker', (t
   assert.match(operations, /AGENTTEAMS_CONTROLLER_URL=http:\/\/smoke-controller:8090/);
   assert.doesNotMatch(operations, /\$script:/);
 });
+
+for (const [scenario, containers, volumes, reply, nonInteractive, expected] of [
+  ['confirmed stale config', 'other-controller', '', 'fresh', false, 0],
+  ['declined stale config', '', '', '', false, 0],
+  ['non-interactive stale config', '', '', 'fresh', true, 70],
+  ['retained data volume', '', 'old-data', 'fresh', false, 0],
+  ['retained default volume', '', 'smoke-data', 'fresh', false, 70],
+  ['retained dashboard volume', '', 'smoke-dashboard-data', 'fresh', false, 70],
+  ['retained controller', 'smoke-controller', '', 'fresh', false, 70],
+  ['retained worker', 'smoke-worker-developer', '', 'fresh', false, 70],
+  ['unreachable container engine', '', '<error>', 'fresh', false, 70],
+]) {
+  for (const shell of ['Bash', 'PowerShell']) {
+    test(`${shell} handles ${scenario} without losing the saved config`, (t) => {
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-stale-env-'));
+      t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+      const file = path.join(directory, 'manager.env');
+      const original = `AGENTTEAMS_DATA_DIR=old-data\r\nAGENTTEAMS_WORKSPACE_DIR=${path.join(directory, 'old-workspace')}\r\nAGENTTEAMS_ADMIN_PASSWORD=fixture\r\n`;
+      fs.writeFileSync(file, original, { mode: 0o600 });
+      const workspace = path.join(directory, 'old-workspace');
+      fs.mkdirSync(workspace);
+      const state = path.join(workspace, 'existing.txt');
+      fs.writeFileSync(state, 'previous workspace');
+
+      const env = { FILE: file, CONTAINERS: containers, VOLUMES: volumes, REPLY: reply, NON_INTERACTIVE: nonInteractive ? '1' : '0' };
+      const result = shell === 'Bash' ? bash(`
+        ${fn('prepare_stale_config')}
+        log(){ :; }; msg(){ printf '%s\\n' "$@"; }; die(){ echo "$1" >&2; exit 70; }
+        read(){
+          if [ "$2" = -p ]; then printf -v "${'$'}{!#}" '%s' "$REPLY"; else builtin read "$@"; fi
+        }
+        docker(){
+          case "$1" in
+            volume) [ "$VOLUMES" != '<error>' ] || return 1; printf '%s\\n' "$VOLUMES" ;;
+            ps) printf '%s\\n' "$CONTAINERS" ;;
+            *) exit 91 ;;
+          esac
+        }
+        DOCKER_CMD=docker; CONTROLLER_CONTAINER=smoke-controller; MANAGER_CONTAINER=smoke-manager
+        DASHBOARD_CONTAINER=smoke-dashboard; WORKER_CONTAINER_PREFIX=smoke-worker-
+        DEFAULT_DATA_VOLUME=smoke-data; DASHBOARD_VOLUME=smoke-dashboard-data
+        AGENTTEAMS_NON_INTERACTIVE="$NON_INTERACTIVE"
+        if prepare_stale_config "$FILE"; then echo "fresh:$AGENTTEAMS_WORKSPACE_DIR"; else echo upgrade; fi
+      `, env) : spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `
+        $ErrorActionPreference='Stop'
+        $ast=[System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$null,[ref]$null)
+        $helper=$ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Initialize-StaleConfig'},$true)
+        if (-not $helper) { throw 'Missing Initialize-StaleConfig' }
+        Invoke-Expression $helper.Extent.Text
+        function Write-Log {}
+        function Read-Host { $env:REPLY }
+        function Get-Msg($key, $f) { "$key $f" }
+        function docker {
+          $global:LASTEXITCODE=0
+          if ($args[0] -eq 'ps') { return $env:CONTAINERS }
+          if ($args[0] -ne 'volume') { throw 'Unexpected Docker operation' }
+          if ($env:VOLUMES -eq '<error>') { $global:LASTEXITCODE=1; return }
+          return $env:VOLUMES
+        }
+        $script:CONTROLLER_CONTAINER='smoke-controller'; $script:MANAGER_CONTAINER='smoke-manager'
+        $script:DASHBOARD_CONTAINER='smoke-dashboard'; $script:WORKER_CONTAINER_PREFIX='smoke-worker-'
+        $script:DEFAULT_DATA_VOLUME='smoke-data'; $script:DASHBOARD_VOLUME='smoke-dashboard-data'
+        $script:AGENTTEAMS_NON_INTERACTIVE=$env:NON_INTERACTIVE -eq '1'; $script:config=@{}
+        try {
+          if (Initialize-StaleConfig $env:FILE) { "fresh:$($script:config.WORKSPACE_DIR)" } else { 'upgrade' }
+        } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 70 }
+      `], { input: powershell, encoding: 'utf8', env: { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('AGENTTEAMS_'))), ...env } });
+      assert.equal(result.status, expected, result.stderr);
+      assert.equal(fs.readFileSync(state, 'utf8'), 'previous workspace');
+      if (scenario === 'confirmed stale config') {
+        assert.match(result.stdout, /^fresh:.+-workspace/m);
+        assert.equal(fs.existsSync(file), false);
+        const backup = fs.readdirSync(directory).find((name) => name.startsWith('manager.env.backup.'));
+        assert.equal(fs.readFileSync(path.join(directory, backup, 'manager.env'), 'utf8'), original);
+      } else {
+        assert.equal(fs.readFileSync(file, 'utf8'), original);
+        assert.deepEqual(fs.readdirSync(directory), ['manager.env', 'old-workspace']);
+      }
+    });
+  }
+}

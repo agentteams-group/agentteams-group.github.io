@@ -4,11 +4,11 @@
   "commit": "cc02c2a1d5da436ef2c4266b51b7a8fc19fa046d",
   "publishedAt": "2026-11-29T19:16:36Z",
   "sourceURL": "https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install.sh",
-  "sha256": "8a54d33547ea32ff2bc06e7526c4cc6a21f0aae531383a123353d5465ce9027d",
+  "sha256": "60fe61af44c2da936b0dcc004bb0b83482008b7bc333acfb95826b87b9fa635d",
   "licenseSha256": "a86f8b59d8c5b7b5d94bf5b4926a6a7c0df20e6255569528ed45f0f3732ee9fd",
   "powershell": {
     "sourceURL": "https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install.ps1",
-    "sha256": "161469616761c1e1019cdbbd3cec3249bc07f4ac2d844db07a5f530e9c2bfa31"
+    "sha256": "d05b237019d005b5b5c9d1f60ac986379aa6e429460a0fe2aa66757c7d59b306"
   },
   "maintainedIn": "agentteams-group/agentteams-group.github.io",
   "importedFrom": {

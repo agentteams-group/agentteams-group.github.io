@@ -287,7 +287,7 @@ test('PowerShell preserves the running Manager runtime over an older installer e
   const result=spawnSync('pwsh',['-NoProfile','-NonInteractive','-Command',`
     $ErrorActionPreference='Stop';$tokens=$null;$errors=$null
     $ast=[System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$tokens,[ref]$errors)
-    foreach($name in @('Load-UpgradeConfig','Step-Existing','Step-ManagerRuntime')) {
+    foreach($name in @('Load-UpgradeConfig','Initialize-StaleConfig','Step-Existing','Step-ManagerRuntime')) {
       $fn=$ast.Find({param($n)$n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true)
       Invoke-Expression $fn.Extent.Text
     }
@@ -297,7 +297,7 @@ test('PowerShell preserves the running Manager runtime over an older installer e
       $global:LASTEXITCODE=0
       switch($args[0]) {
         'ps' {'isolated-manager'}
-        'volume' {}
+        'volume' {if($args[1] -eq 'ls'){'retained-data'}}
         'inspect' {if($args -contains '{{range .Config.Env}}{{println .}}{{end}}'){'AGENTTEAMS_MANAGER_RUNTIME=hermes'}else{'example.invalid/manager:old'}}
         default {throw 'Unexpected mutation'}
       }

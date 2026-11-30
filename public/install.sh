@@ -518,6 +518,20 @@ msg() {
         "upgrade.confirm.en") text="Continue upgrading? [Y/n]" ;;
         "upgrade.recovered.zh") text="已从现有容器恢复安装配置，将复用原数据卷和工作空间。" ;;
         "upgrade.recovered.en") text="Recovered installation settings from the existing container; original storage and workspace will be reused." ;;
+        "upgrade.storage_missing.zh") text="当前容器环境找不到数据卷或目录 %s，来自旧配置 %s。若切换过 Docker 或 Podman 环境，请切回原环境后重试。" ;;
+        "upgrade.storage_missing.en") text="The current container environment cannot find the data volume or directory %s referenced by %s. If you switched Docker or Podman environments, switch back and retry." ;;
+        "upgrade.storage_unavailable.zh") text="无法读取当前容器环境的状态。请确认 Docker 或 Podman 已启动且可访问，再重试。" ;;
+        "upgrade.storage_unavailable.en") text="Cannot inspect the current container environment. Check that Docker or Podman is running and accessible, then retry." ;;
+        "upgrade.stale_blocked.zh") text="当前仍有这套安装的容器或数据卷。请恢复原数据，或使用独立的资源名称和端口全新安装。" ;;
+        "upgrade.stale_blocked.en") text="Containers or volumes for this installation are still present. Restore the original data, or install with a separate resource prefix and ports." ;;
+        "upgrade.stale_confirmation.zh") text="如果已确认旧数据被清理，输入 fresh 备份旧配置并继续全新安装。直接回车退出。" ;;
+        "upgrade.stale_confirmation.en") text="If you have confirmed that the old data was removed, type fresh to back up the old configuration and continue with a fresh installation. Press Enter to exit." ;;
+        "upgrade.stale_non_interactive.zh") text="若确认旧数据已清理，请交互运行安装脚本，备份旧配置后继续全新安装。" ;;
+        "upgrade.stale_non_interactive.en") text="If the old data was removed, run the installer interactively to back up the old configuration and continue." ;;
+        "upgrade.stale_backup_failed.zh") text="无法备份旧配置 %s，安装已停止。" ;;
+        "upgrade.stale_backup_failed.en") text="Could not back up the old configuration %s. Installation stopped." ;;
+        "upgrade.stale_backed_up.zh") text="旧配置已备份到 %s。全新安装的工作区为 %s。" ;;
+        "upgrade.stale_backed_up.en") text="Old configuration backed up to %s. The fresh installation workspace is %s." ;;
         "upgrade.recovery_failed.zh") text="发现已有安装数据，但无法完整恢复配置。已停止，不会清理或替换原数据。请恢复 agentteams-manager.env 后重试。" ;;
         "upgrade.recovery_failed.en") text="Existing installation data was found, but its configuration could not be fully recovered. Stopped without deleting or replacing data. Restore agentteams-manager.env and retry." ;;
         "install.password_copied.zh") text="登录密码已复制到剪贴板。粘贴密码后点击登录即可。" ;;
@@ -2290,7 +2304,10 @@ clear_step_vars() {
         step_github)    unset AGENTTEAMS_GITHUB_TOKEN ;;
         step_skills)    unset AGENTTEAMS_SKILLS_API_URL ;;
         step_volume)    unset AGENTTEAMS_DATA_DIR ;;
-        step_workspace) unset AGENTTEAMS_WORKSPACE_DIR ;;
+        step_workspace)
+            unset AGENTTEAMS_WORKSPACE_DIR
+            if [ -n "${STALE_CONFIG_WORKSPACE_DIR:-}" ]; then AGENTTEAMS_WORKSPACE_DIR="${STALE_CONFIG_WORKSPACE_DIR}"; fi
+            ;;
         step_dashboard) unset AGENTTEAMS_DASHBOARD AGENTTEAMS_DASHBOARD_VERSION AGENTTEAMS_PORT_DASHBOARD AGENTTEAMS_DASHBOARD_IMAGE AGENTTEAMS_AI_GATEWAY_ADMIN_URL ;;
         step_runtime)   unset AGENTTEAMS_DEFAULT_WORKER_RUNTIME ;;
         step_manager_runtime) unset AGENTTEAMS_MANAGER_RUNTIME ;;
@@ -2469,9 +2486,47 @@ AGENTTEAMS_WORKSPACE_DIR=${workspace}"
     log "$(msg upgrade.recovered)"
 }
 
+prepare_stale_config() {
+    local env_file="$1" data_dir names volumes name confirmation backup
+    [ -f "${env_file}" ] || return 1
+    data_dir=$(sed -n 's/^AGENTTEAMS_DATA_DIR=//p' "${env_file}" | tr -d '\r' | tail -1)
+    [ -n "${data_dir}" ] || return 1
+    case "${data_dir}" in
+        /*) [ ! -e "${data_dir}" ] && [ ! -L "${data_dir}" ] || return 1 ;;
+    esac
+
+    volumes=$(${DOCKER_CMD} volume ls --format '{{.Name}}') || die "$(msg upgrade.storage_unavailable)"
+    if printf '%s\n' "${volumes}" | grep -Fxq -- "${data_dir}"; then return 1; fi
+    log "$(msg upgrade.storage_missing "${data_dir}" "${env_file}")"
+    names=$(${DOCKER_CMD} ps -a --format '{{.Names}}') || die "$(msg upgrade.storage_unavailable)"
+    while IFS= read -r name; do
+        case "${name}" in
+            "${CONTROLLER_CONTAINER}"|"${MANAGER_CONTAINER}"|"${DASHBOARD_CONTAINER}"|"${WORKER_CONTAINER_PREFIX}"*)
+                die "$(msg upgrade.stale_blocked)" ;;
+        esac
+    done <<< "${names}"
+    if printf '%s\n' "${volumes}" | grep -Fxq -e "${DEFAULT_DATA_VOLUME}" -e "${DASHBOARD_VOLUME}" ||
+       [ -n "${AGENTTEAMS_DATA_DIR:-}" ]; then
+        die "$(msg upgrade.stale_blocked)"
+    fi
+    [ "${AGENTTEAMS_NON_INTERACTIVE}" != "1" ] || die "$(msg upgrade.stale_non_interactive)"
+    if ! read -r -p "$(msg upgrade.stale_confirmation): " confirmation || [ "${confirmation}" != "fresh" ]; then
+        log "$(msg install.existing.cancelled)"
+        exit 0
+    fi
+
+    backup=$(mktemp -d "${env_file}.backup.XXXXXXXX") || die "$(msg upgrade.stale_backup_failed "${env_file}")"
+    mv -- "${env_file}" "${backup}/" || die "$(msg upgrade.stale_backup_failed "${env_file}")"
+    STALE_CONFIG_WORKSPACE_DIR="${backup}-workspace"
+    AGENTTEAMS_WORKSPACE_DIR="${STALE_CONFIG_WORKSPACE_DIR}"
+    export AGENTTEAMS_WORKSPACE_DIR
+    log "$(msg upgrade.stale_backed_up "${backup}/${env_file##*/}" "${AGENTTEAMS_WORKSPACE_DIR}")"
+}
+
 step_existing() {
     local existing_env="${AGENTTEAMS_ENV_FILE:-${HOME}/${MANAGER_CONTAINER}.env}"
     log "$(msg install.existing.detected "${existing_env}")"
+    if prepare_stale_config "${existing_env}"; then return 0; fi
     local running_manager="" running_workers="" existing_workers=""
     if ${DOCKER_CMD} ps --format '{{.Names}}' | grep -q "^${MANAGER_CONTAINER}$"; then
         running_manager="${MANAGER_CONTAINER}"
