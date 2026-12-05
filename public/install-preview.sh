@@ -219,7 +219,6 @@ AGENTTEAMS_MOUNT_SOCKET="${AGENTTEAMS_MOUNT_SOCKET:-1}"
 AGENTTEAMS_DOCKER_PROXY="${AGENTTEAMS_DOCKER_PROXY:-1}"
 STEP_RESULT=""  # Used by state machine to signal "back" navigation
 MODEL_CONNECTION_STATUS=unknown
-DASHBOARD_HELPER_IMAGE=docker.io/library/alpine:latest
 
 # ============================================================
 # Log all output to file
@@ -1636,16 +1635,6 @@ print_image_plan() {
     log "$(msg output.workers_on_demand)"
 }
 
-prepare_dashboard_helper_image() {
-    if ${DOCKER_CMD} image inspect "${DASHBOARD_HELPER_IMAGE}" >/dev/null 2>&1; then
-        log "$(msg output.image_cached "${DASHBOARD_HELPER_IMAGE}")"
-    elif pull_image_live "" "${DASHBOARD_HELPER_IMAGE}"; then
-        log "$(msg output.image_ready "${DASHBOARD_HELPER_IMAGE}")"
-    else
-        log "WARNING: Could not prepare Dashboard storage helper ${DASHBOARD_HELPER_IMAGE}."
-    fi
-}
-
 _check_version_images() {
     (
         # Keep candidate image names isolated until the entire set has passed.
@@ -1654,17 +1643,13 @@ _check_version_images() {
         resolve_image_tags
         local images=("${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
-            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}" "${DASHBOARD_HELPER_IMAGE}")
+            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}")
         fi
         print_image_plan "${images[@]}"
         for image in "${images[@]}"; do
             index=$((index+1))
             [ -n "${image}" ] || continue
             log "$(msg output.image_current "${index}" "${#images[@]}" "${image}")"
-            if [ "${image}" = "${DASHBOARD_HELPER_IMAGE}" ] && [ "${index}" = "${#images[@]}" ]; then
-                prepare_dashboard_helper_image
-                continue
-            fi
             # Preserve the previous remote Manager/Dashboard tag refresh, even
             # if a matching cached image exists (release tags can be hotfixed).
             refresh=1
@@ -4055,6 +4040,15 @@ verify_unified_entry() {
     return 1
 }
 
+# Reuse the installed Controller image's shell for Dashboard volume maintenance.
+run_dashboard_volume_command() {
+    local controller="$1" command="$2" image
+    shift 2
+    image=$(${DOCKER_CMD} container inspect --format '{{.Image}}' "${controller}") || return 1
+    [ -n "${image}" ] || return 1
+    ${DOCKER_CMD} run --rm --pull=never --user 0:0 --entrypoint /bin/sh "$@" "${image}" -c "${command}"
+}
+
 _start_dashboard() {
     AGENTTEAMS_DASHBOARD_READY=0
     local CTRL_CONTAINER="${CONTROLLER_CONTAINER}"
@@ -4466,7 +4460,7 @@ _start_dashboard() {
         # explicitly; do not rely on && chaining into a later chown.
         local _import_script="mkdir -p /dest || exit 1; if [ -d /legacy ]; then cp -a /legacy/. /dest/ || exit 1; fi; if [ -d /overlay ]; then cp -a /overlay/. /dest/ || exit 1; fi; chown -R ${_dash_ids} /dest || exit 1"
 
-        if ! ${DOCKER_CMD} run --rm "${_import_vols[@]}" "${DASHBOARD_HELPER_IMAGE}" sh -c "${_import_script}" >/dev/null 2>&1; then
+        if ! run_dashboard_volume_command "${CTRL_CONTAINER}" "${_import_script}" "${_import_vols[@]}" >/dev/null 2>&1; then
             log "WARNING: failed to import exported Dashboard configuration into ${DASHBOARD_VOLUME}; leaving the old container in place"
             ${DOCKER_CMD} start "${DASHBOARD_CONTAINER}" >/dev/null 2>&1 || true
             rm -rf "${_export_dir}" 2>/dev/null || true
@@ -4477,7 +4471,7 @@ _start_dashboard() {
         rm -rf "${_export_dir}" 2>/dev/null || true
     else
         # Brand-new volume: ensure the Dashboard image UID can write state.
-        if ! ${DOCKER_CMD} run --rm -v "${DASHBOARD_VOLUME}:/dest" "${DASHBOARD_HELPER_IMAGE}" sh -c "mkdir -p /dest && chown -R ${_dash_ids} /dest" >/dev/null 2>&1; then
+        if ! run_dashboard_volume_command "${CTRL_CONTAINER}" "mkdir -p /dest && chown -R ${_dash_ids} /dest" -v "${DASHBOARD_VOLUME}:/dest" >/dev/null 2>&1; then
             log "WARNING: could not chown ${DASHBOARD_VOLUME} to ${_dash_ids}; Dashboard may be unable to write config/session/setup state"
         fi
     fi
@@ -4792,7 +4786,7 @@ install_manager() {
         _dashboard_image="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}"
         local _planned_images=("${EMBEDDED_IMAGE}" "${_selected_manager_image}")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
-            _planned_images+=("${_dashboard_image}" "${DASHBOARD_HELPER_IMAGE}")
+            _planned_images+=("${_dashboard_image}")
         fi
         _image_count=${#_planned_images[@]}
         print_image_plan "${_planned_images[@]}"
@@ -4806,8 +4800,6 @@ install_manager() {
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
             log "$(msg output.image_current 3 "${_image_count}" "${_dashboard_image}")"
             _pull_image "${_dashboard_image}" "install.image.dashboard_exists" "install.image.pulling_dashboard"
-            log "$(msg output.image_current 4 "${_image_count}" "${DASHBOARD_HELPER_IMAGE}")"
-            prepare_dashboard_helper_image
         fi
     else
         resolve_embedded_image

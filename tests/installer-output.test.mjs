@@ -135,31 +135,52 @@ test('automatic image preparation lists images before pulls and shows each posit
     resolve_image_tags() { EMBEDDED_IMAGE=controller:test; }
     manager_image_for_runtime() { echo manager:test; }
     _check_install_image() { echo "pull $1"; }
-    prepare_dashboard_helper_image() { echo "pull $DASHBOARD_HELPER_IMAGE"; }
     AGENTTEAMS_LANGUAGE=en
     AGENTTEAMS_DASHBOARD_IMAGE=dashboard:test
-    DASHBOARD_HELPER_IMAGE=docker.io/library/alpine:latest
     _check_version_images test linux/amd64
     AGENTTEAMS_DASHBOARD=0 _check_version_images test linux/amd64
   `], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.trim().split('\n'), [
-    'Preparing installation images (4 total)',
+    'Preparing installation images (3 total)',
     '  1. controller:test',
     '  2. manager:test',
     '  3. dashboard:test',
-    '  4. docker.io/library/alpine:latest',
     'Worker images are downloaded on demand.',
-    '[1/4] controller:test', 'pull controller:test',
-    '[2/4] manager:test', 'pull manager:test',
-    '[3/4] dashboard:test', 'pull dashboard:test',
-    '[4/4] docker.io/library/alpine:latest', 'pull docker.io/library/alpine:latest',
+    '[1/3] controller:test', 'pull controller:test',
+    '[2/3] manager:test', 'pull manager:test',
+    '[3/3] dashboard:test', 'pull dashboard:test',
     'Preparing installation images (2 total)',
     '  1. controller:test',
     '  2. manager:test',
     'Worker images are downloaded on demand.',
     '[1/2] controller:test', 'pull controller:test',
     '[2/2] manager:test', 'pull manager:test',
+  ]);
+});
+
+test('Dashboard volume maintenance runs the local Controller image without pulling', () => {
+  const result = spawnSync('bash', ['-c', `set -e
+    ${previewFn('run_dashboard_volume_command')}
+    podman() {
+      case "$1" in
+        container)
+          [ "$*" = 'container inspect --format {{.Image}} smoke-controller' ] || return 1
+          echo sha256:controller
+          ;;
+        run) printf '%s\\n' "$@" ;;
+        *) return 1 ;;
+      esac
+    }
+    DOCKER_CMD=podman
+    run_dashboard_volume_command smoke-controller 'cp -a /legacy/. /dest/ && chown -R 1001:1001 /dest' \
+      -v smoke-dashboard-data:/dest -v '/tmp/export with spaces:/legacy:ro'
+  `], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split('\n'), [
+    'run', '--rm', '--pull=never', '--user', '0:0', '--entrypoint', '/bin/sh',
+    '-v', 'smoke-dashboard-data:/dest', '-v', '/tmp/export with spaces:/legacy:ro',
+    'sha256:controller', '-c', 'cp -a /legacy/. /dest/ && chown -R 1001:1001 /dest',
   ]);
 });
 
