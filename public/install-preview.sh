@@ -2579,6 +2579,11 @@ prepare_stale_config() {
     [ -n "${data_dir}" ] || return 1
     case "${data_dir}" in
         /*) [ ! -e "${data_dir}" ] && [ ! -L "${data_dir}" ] || return 1 ;;
+        *)
+            # Query the exact named volume instead of depending on Podman's
+            # list output, which can differ across versions.
+            if ${DOCKER_CMD} volume inspect "${data_dir}" >/dev/null 2>&1; then return 1; fi
+            ;;
     esac
 
     volumes=$(${DOCKER_CMD} volume ls --format '{{.Name}}') || die "$(msg upgrade.storage_unavailable)"
@@ -3238,10 +3243,18 @@ detect_installed_workspace() {
 # when missing; host paths are created as directories. A bind path is never
 # passed to `docker volume create`.
 prepare_data_volume() {
-    local _vol="${AGENTTEAMS_DATA_DIR}"
+    local _vol="${AGENTTEAMS_DATA_DIR}" _create_error
     if [ "${_vol#/}" = "${_vol}" ]; then
-        if ! ${DOCKER_CMD} volume ls -q | grep -q "^${_vol}$"; then
-            ${DOCKER_CMD} volume create "${_vol}" > /dev/null
+        if ! ${DOCKER_CMD} volume inspect "${_vol}" >/dev/null 2>&1; then
+            if ! _create_error=$(${DOCKER_CMD} volume create "${_vol}" 2>&1); then
+                # A concurrent creator (or a runtime with a stale lookup) can
+                # report 'already exists'. Only continue if the volume really
+                # exists; never swallow other storage failures.
+                if ! ${DOCKER_CMD} volume inspect "${_vol}" >/dev/null 2>&1; then
+                    error "Cannot prepare data volume ${_vol}: ${_create_error}"
+                    return 1
+                fi
+            fi
         fi
     else
         mkdir -p "${_vol}"
