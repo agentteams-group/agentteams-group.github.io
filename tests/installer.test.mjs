@@ -62,6 +62,7 @@ test('missing pinned embedded image stops instead of pulling latest', () => {
     msg() { :; }
     _ver_lt() { return 1; }
     die() { printf '%s\\n' "$*" >&2; exit 70; }
+    ${shellFunction('pull_image_live')}
     ${shellFunction('resolve_embedded_image')}
     resolve_embedded_image
   `);
@@ -78,6 +79,7 @@ test('available pinned image is selected successfully', () => {
     mock_docker() { return 0; }
     log() { :; }
     msg() { :; }
+    ${shellFunction('pull_image_live')}
     ${shellFunction('resolve_embedded_image')}
     resolve_embedded_image
     printf '%s\\n' "$EMBEDDED_IMAGE"

@@ -225,6 +225,9 @@ MODEL_CONNECTION_STATUS=unknown
 # ============================================================
 
 AGENTTEAMS_LOG_FILE="${AGENTTEAMS_LOG_FILE:-${HOME}/${AGENTTEAMS_RESOURCE_PREFIX}install.log}"
+# Save terminal detection before tee replaces stdout with a pipe.
+AGENTTEAMS_PULL_TTY=0
+[ ! -t 1 ] || AGENTTEAMS_PULL_TTY=1
 
 if [ "${1:-}" != "uninstall" ]; then
     # Redirect all output (stdout and stderr) to both terminal and log file
@@ -267,6 +270,72 @@ run_logged() {
     fi
 }
 
+# Unlike run_logged, image pulls must show progress while the engine works.
+# On Linux a pseudo-terminal retains Docker/Podman's native layer progress bars
+# even though the installer tees output to its log. Without a tty or util-linux
+# script, stream the engine's plain-text layer/status output instead.
+# The profile travels with the matching embedded Controller. Load it on the
+# local engine host before replacing containers, including for a later Harness switch.
+prepare_bwrap_apparmor() {
+    BWRAP_APPARMOR_READY=0
+    [ "${AGENTTEAMS_USE_EMBEDDED:-0}" = 1 ] || return 0
+    [ "$(uname -s)" = Linux ] || return 0
+    [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ] || return 0
+    local supported security
+    supported=$("${DOCKER_CMD}" image inspect --format '{{index .Config.Labels "io.agentteams.bwrap-apparmor"}}' "${EMBEDDED_IMAGE}") || return 1
+    [ "${supported}" = 1 ] || return 0
+    if [ "${DOCKER_CMD}" = podman ]; then
+        security=$(podman info --format '{{.Host.Security.AppArmorEnabled}}') || return 1
+        [ "${security}" = true ] || return 0
+    else
+        security=$("${DOCKER_CMD}" info --format '{{json .SecurityOptions}}') || return 1
+        case "${security}" in *name=apparmor*) ;; *) return 0 ;; esac
+    fi
+    install_bwrap_apparmor_profile || return 1
+    BWRAP_APPARMOR_READY=1
+}
+
+install_bwrap_apparmor_profile() (
+    set -e
+    local tmp parser
+    local elevate=()
+    [ "$(id -u)" = 0 ] || elevate=(sudo)
+    parser=$(command -v apparmor_parser || true)
+    [ -n "${parser}" ] || parser=/sbin/apparmor_parser
+    tmp=$(mktemp -d) || exit 1
+    trap 'rm -rf -- "${tmp}"' EXIT
+    "${DOCKER_CMD}" run --rm --network none --entrypoint cat "${EMBEDDED_IMAGE}" \
+        /opt/agentteams/config/apparmor/agentteams-bwrap > "${tmp}/profile" || exit 1
+    [ -s "${tmp}/profile" ] || exit 1
+    "${elevate[@]}" "${parser}" -r -T "${tmp}/profile" || exit 1
+    local target=/etc/apparmor.d/agentteams-bwrap staged
+    staged=$("${elevate[@]}" mktemp /etc/apparmor.d/.agentteams-bwrap.XXXXXXXX) || exit 1
+    if ! "${elevate[@]}" install -m 0644 "${tmp}/profile" "${staged}" ||
+       ! "${elevate[@]}" mv -f "${staged}" "${target}"; then
+        "${elevate[@]}" rm -f -- "${staged}"
+        exit 1
+    fi
+)
+
+pull_image_live() {
+    local capture="$1" status command_line
+    shift
+    local command=("${DOCKER_CMD}" pull "$@")
+    if [ "${AGENTTEAMS_PULL_TTY:-0}" = 1 ] && [ "$(uname -s)" = Linux ] &&
+       command -v script >/dev/null 2>&1 && script --version 2>/dev/null | grep -q util-linux; then
+        printf -v command_line '%q ' "${command[@]}"
+        command=(env "SHELL=${BASH}" script --quiet --return --command "${command_line}" /dev/null)
+    fi
+    if [ -n "${capture}" ]; then
+        "${command[@]}" </dev/null 2>&1 | tee "${capture}"
+        status=${PIPESTATUS[0]}
+    else
+        "${command[@]}" </dev/null 2>&1
+        status=$?
+    fi
+    return "${status}"
+}
+
 print_install_summary() {
     log ""
     log "$(msg success.title)"
@@ -279,6 +348,17 @@ print_install_summary() {
     fi
     log "$(msg success.username "${AGENTTEAMS_ADMIN_USER:-admin}")"
     log "$(msg success.password "${AGENTTEAMS_ADMIN_PASSWORD:-}")"
+    local ports="$(msg output.ports_gateway): ${AGENTTEAMS_PORT_GATEWAY:-18080}"
+    if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" != 1 ]; then
+        ports="${ports}, Higress Console: ${AGENTTEAMS_PORT_CONSOLE:-18001}, Element Web: ${AGENTTEAMS_PORT_ELEMENT_WEB:-18088}"
+        if [ "${AGENTTEAMS_USE_EMBEDDED:-1}" != 1 ]; then
+            ports="${ports}, Manager Console: ${AGENTTEAMS_PORT_MANAGER_CONSOLE:-18888}"
+        fi
+        if [ "${AGENTTEAMS_DASHBOARD_READY:-0}" = 1 ]; then
+            ports="${ports}, Dashboard: ${AGENTTEAMS_PORT_DASHBOARD:-13000}"
+        fi
+    fi
+    log "$(msg output.ports "${ports}")"
     log ""
     case "${MODEL_CONNECTION_STATUS:-unknown}" in
         ready)
@@ -511,6 +591,20 @@ msg() {
         "output.manual_browser.en") text="Open the URL shown above in your browser." ;;
         "output.check_image.zh") text="检查运行平台所需的镜像..." ;;
         "output.check_image.en") text="Checking images for the container platform..." ;;
+        "output.images_plan.zh") text="准备安装镜像（共 %s 个）" ;;
+        "output.images_plan.en") text="Preparing installation images (%s total)" ;;
+        "output.image_current.zh") text="[%s/%s] %s" ;;
+        "output.image_current.en") text="[%s/%s] %s" ;;
+        "output.image_cached.zh") text="本地镜像已就绪：%s" ;;
+        "output.image_cached.en") text="Local image ready: %s" ;;
+        "output.image_ready.zh") text="镜像准备完成：%s" ;;
+        "output.image_ready.en") text="Image ready: %s" ;;
+        "output.workers_on_demand.zh") text="Worker 镜像在创建 Worker 时按需下载。" ;;
+        "output.workers_on_demand.en") text="Worker images are downloaded on demand." ;;
+        "output.ports.zh") text="主机端口：%s" ;;
+        "output.ports.en") text="Host ports: %s" ;;
+        "output.ports_gateway.zh") text="网关" ;;
+        "output.ports_gateway.en") text="Gateway" ;;
         "install.model_later.zh") text="模型尚未配置。启动后可在 Dashboard 中配置 API Key。" ;;
         "install.model_later.en") text="No model configured yet. Add your API key in Dashboard after startup." ;;
         "upgrade.summary.zh") text="保留数据升级：%s → %s。保留账号、模型配置、聊天记录和工作空间；核心服务将短暂中断。" ;;
@@ -1542,35 +1636,63 @@ validate_manager_runtime() {
 }
 
 # Return 1 only for a missing tag/platform; other failures must not downgrade.
-# Pulling here also caches the images that the installation will subsequently use.
+# Check published tags for hotfixes even when the local platform already matches.
 _check_install_image() {
-    local image="$1" platform="$2" output local_platform
+    local image="$1" platform="$2" refresh=1 capture output local_platform
+    case "${image}" in agentteams/*) refresh=0 ;; esac
     local_platform=$(${DOCKER_CMD} image inspect --format '{{.Os}}/{{.Architecture}}' "${image}" 2>/dev/null) || local_platform=""
-    if [ "${local_platform}" = "${platform}" ]; then
+    if [ "${local_platform}" = "${platform}" ] && [ "${refresh}" != 1 ]; then
+        log "$(msg output.image_cached "${image}")"
         return 0
     fi
-    log "$(msg output.check_image)"
-    if output=$(${DOCKER_CMD} pull --platform "${platform}" "${image}" 2>&1); then
+    capture=$(mktemp) || return 2
+    if pull_image_live "${capture}" --platform "${platform}" "${image}"; then
+        rm -f "${capture}"
         local_platform=$(${DOCKER_CMD} image inspect --format '{{.Os}}/{{.Architecture}}' "${image}" 2>/dev/null) || return 2
-        [ "${local_platform}" = "${platform}" ] && return 0
+        if [ "${local_platform}" = "${platform}" ]; then
+            log "$(msg output.image_ready "${image}")"
+            return 0
+        fi
         error "Image ${image} has platform ${local_platform}, expected ${platform}."
         return 1
     fi
-    error "Cannot prepare ${image} for ${platform}: ${output}"
+    output=$(cat "${capture}")
+    rm -f "${capture}"
+    error "Cannot prepare ${image} for ${platform}."
+    # Refresh failures for already verified cached images previously failed the
+    # later pull step; do not turn these into an automatic version downgrade.
+    if [ "${refresh}" = 1 ] && [ "${local_platform}" = "${platform}" ]; then return 2; fi
     case "${output}" in
         *"manifest unknown"*|*"manifest not found"*|*"no matching manifest for "*) return 1 ;;
         *) return 2 ;;
     esac
 }
 
+print_image_plan() {
+    local image index=0 total=$#
+    log "$(msg output.images_plan "${total}")"
+    for image in "$@"; do
+        index=$((index+1))
+        log "  ${index}. ${image}"
+    done
+    log "$(msg output.workers_on_demand)"
+}
+
 _check_version_images() {
     (
         # Keep candidate image names isolated until the entire set has passed.
         AGENTTEAMS_VERSION="$1"
-        local platform="$2" image status
+        local platform="$2" image status index=0
         resolve_image_tags
-        for image in "${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")"; do
+        local images=("${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")")
+        if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
+            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}")
+        fi
+        print_image_plan "${images[@]}"
+        for image in "${images[@]}"; do
+            index=$((index+1))
             [ -n "${image}" ] || continue
+            log "$(msg output.image_current "${index}" "${#images[@]}" "${image}")"
             if _check_install_image "${image}" "${platform}"; then
                 :
             else
@@ -1578,9 +1700,6 @@ _check_version_images() {
                 return "${status}"
             fi
         done
-        if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
-            _check_install_image "${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}" "${platform}" || return $?
-        fi
         return 0
     )
 }
@@ -1644,7 +1763,7 @@ resolve_embedded_image() {
     # existing local tag and can start an embedded controller from an older release.
     if [ "${AGENTTEAMS_VERSION}" != "latest" ]; then
         log "$(msg install.image.pulling_embedded "${_versioned}")"
-        if ${DOCKER_CMD} pull "${_versioned}" >/dev/null 2>&1; then
+        if pull_image_live "" "${_versioned}"; then
             EMBEDDED_IMAGE="${_versioned}"
             return 0
         fi
@@ -1664,7 +1783,7 @@ resolve_embedded_image() {
     fi
 
     log "$(msg install.image.pulling_embedded "${_latest}")"
-    if ${DOCKER_CMD} pull "${_latest}" >/dev/null 2>&1; then
+    if pull_image_live "" "${_latest}"; then
         if [ "${AGENTTEAMS_VERSION}" != "latest" ]; then
             log "embedded ${AGENTTEAMS_VERSION} not found, using latest"
         fi
@@ -1749,6 +1868,13 @@ prompt_custom_model_params() {
 # Uses `openclaw gateway health` inside the container to confirm the gateway is running
 # ============================================================
 
+manager_uses_image() {
+    local expected running
+    expected=$("${DOCKER_CMD}" image inspect --format '{{.Id}}' "$1" 2>/dev/null) || return 1
+    running=$("${DOCKER_CMD}" inspect --format '{{.Image}}' "${MANAGER_CONTAINER}" 2>/dev/null) || return 1
+    [ -n "${expected}" ] && [ "${expected#sha256:}" = "${running#sha256:}" ]
+}
+
 wait_manager_ready() {
     local timeout="${AGENTTEAMS_READY_TIMEOUT:-300}"
     local elapsed=0
@@ -1767,7 +1893,7 @@ wait_manager_ready() {
                     return 0
                 fi
                 ;;
-            hermes|deepseek-harness|codex)
+            hermes|deepseek-harness|codex|claudecode|openhuman)
                 if ${DOCKER_CMD} exec "${CONTROLLER_CONTAINER}" agt get managers default -o json 2>/dev/null | grep -q '"ready"[[:space:]]*:[[:space:]]*true'; then
                     log "$(msg install.wait_ready.ok)"
                     return 0
@@ -2499,6 +2625,11 @@ prepare_stale_config() {
     [ -n "${data_dir}" ] || return 1
     case "${data_dir}" in
         /*) [ ! -e "${data_dir}" ] && [ ! -L "${data_dir}" ] || return 1 ;;
+        *)
+            # Query the exact named volume instead of depending on Podman's
+            # list output, which can differ across versions.
+            if ${DOCKER_CMD} volume inspect "${data_dir}" >/dev/null 2>&1; then return 1; fi
+            ;;
     esac
 
     volumes=$(${DOCKER_CMD} volume ls --format '{{.Name}}') || die "$(msg upgrade.storage_unavailable)"
@@ -2544,7 +2675,10 @@ step_existing() {
         *' AGENTTEAMS_MANAGER_RUNTIME '*) ;;
         *)
             local installed_runtime
-            installed_runtime=$(${DOCKER_CMD} inspect "${MANAGER_CONTAINER}" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^AGENTTEAMS_MANAGER_RUNTIME=//p' | head -1)
+            installed_runtime=$(${DOCKER_CMD} inspect "${MANAGER_CONTAINER}" --format '{{with index .Config.Labels "agentteams.io/runtime"}}{{.}}{{end}}' 2>/dev/null || true)
+            if [ -z "${installed_runtime}" ]; then
+                installed_runtime=$(${DOCKER_CMD} inspect "${MANAGER_CONTAINER}" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^AGENTTEAMS_MANAGER_RUNTIME=//p' | head -1)
+            fi
             [ -z "${installed_runtime}" ] || AGENTTEAMS_MANAGER_RUNTIME="${installed_runtime}"
             ;;
     esac
@@ -2661,31 +2795,24 @@ step_existing() {
 }
 
 step_llm() {
-    log "$(msg llm.title)"
     if [ "${AGENTTEAMS_NON_INTERACTIVE}" = "1" ] || [ "${AGENTTEAMS_QUICKSTART}" = "1" ]; then
         if [ "${AGENTTEAMS_LANGUAGE}" = "zh" ]; then
             AGENTTEAMS_LLM_PROVIDER="${AGENTTEAMS_LLM_PROVIDER:-openai-compat}"
             AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
             AGENTTEAMS_OPENAI_BASE_URL="${AGENTTEAMS_OPENAI_BASE_URL:-https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}"
-            log "$(msg llm.provider.label "${AGENTTEAMS_LLM_PROVIDER}")"
-            log "$(msg llm.openai.base_url_label "${AGENTTEAMS_OPENAI_BASE_URL}")"
         else
             AGENTTEAMS_LLM_PROVIDER="${AGENTTEAMS_LLM_PROVIDER:-qwen}"
             AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
             AGENTTEAMS_OPENAI_BASE_URL="${AGENTTEAMS_OPENAI_BASE_URL:-}"
-            log "$(msg llm.provider.qwen_default "${AGENTTEAMS_LLM_PROVIDER}")"
         fi
-        log "$(msg llm.model.default "${AGENTTEAMS_DEFAULT_MODEL}")"
         AGENTTEAMS_LLM_API_KEY="${AGENTTEAMS_LLM_API_KEY:-}"
         AGENTTEAMS_EMBEDDING_MODEL="${AGENTTEAMS_EMBEDDING_MODEL-}"
-        if [ -z "${AGENTTEAMS_LLM_API_KEY}" ]; then
-            log "$(msg install.model_later)"
-        fi
         export AGENTTEAMS_LLM_API_KEY
         export AGENTTEAMS_LLM_PROVIDER AGENTTEAMS_DEFAULT_MODEL AGENTTEAMS_EMBEDDING_MODEL
         [ -n "${AGENTTEAMS_OPENAI_BASE_URL+x}" ] && export AGENTTEAMS_OPENAI_BASE_URL
         return 0
     fi
+    log "$(msg llm.title)"
 
     # Upgrade Keep-All mode: skip provider selection, use loaded values
     local SKIP_TO_EMBEDDING=0
@@ -3084,6 +3211,13 @@ step_network() {
 }
 
 step_ports() {
+    if [ "${AGENTTEAMS_QUICKSTART:-0}" = 1 ] || [ "${AGENTTEAMS_NON_INTERACTIVE:-0}" = 1 ]; then
+        export AGENTTEAMS_PORT_GATEWAY="${AGENTTEAMS_PORT_GATEWAY:-18080}"
+        export AGENTTEAMS_PORT_CONSOLE="${AGENTTEAMS_PORT_CONSOLE:-18001}"
+        export AGENTTEAMS_PORT_ELEMENT_WEB="${AGENTTEAMS_PORT_ELEMENT_WEB:-18088}"
+        export AGENTTEAMS_PORT_MANAGER_CONSOLE="${AGENTTEAMS_PORT_MANAGER_CONSOLE:-18888}"
+        return 0
+    fi
     log "$(msg port.title)"
     prompt AGENTTEAMS_PORT_GATEWAY "$(msg port.gateway_prompt)" "18080" || return 0
     prompt AGENTTEAMS_PORT_CONSOLE "$(msg port.console_prompt)" "18001" || return 0
@@ -3093,6 +3227,14 @@ step_ports() {
 }
 
 step_domains() {
+    if [ "${AGENTTEAMS_QUICKSTART:-0}" = 1 ] || [ "${AGENTTEAMS_NON_INTERACTIVE:-0}" = 1 ]; then
+        export AGENTTEAMS_MATRIX_DOMAIN="${AGENTTEAMS_MATRIX_DOMAIN:-matrix-local.agentteams.io:${AGENTTEAMS_PORT_GATEWAY}}"
+        export AGENTTEAMS_MATRIX_CLIENT_DOMAIN="${AGENTTEAMS_MATRIX_CLIENT_DOMAIN:-matrix-client-local.agentteams.io}"
+        export AGENTTEAMS_AI_GATEWAY_DOMAIN="${AGENTTEAMS_AI_GATEWAY_DOMAIN:-aigw-local.agentteams.io}"
+        export AGENTTEAMS_FS_DOMAIN="${AGENTTEAMS_FS_DOMAIN:-fs-local.agentteams.io}"
+        export AGENTTEAMS_CONSOLE_DOMAIN="${AGENTTEAMS_CONSOLE_DOMAIN:-console-local.agentteams.io}"
+        return 0
+    fi
     log "$(msg domain.title)"
     log "$(msg domain.hint)"
     prompt AGENTTEAMS_MATRIX_DOMAIN "$(msg domain.matrix_prompt)" "matrix-local.agentteams.io:${AGENTTEAMS_PORT_GATEWAY}" || return 0
@@ -3106,11 +3248,17 @@ step_domains() {
 }
 
 step_github() {
+    if [ "${AGENTTEAMS_QUICKSTART:-0}" = 1 ] || [ "${AGENTTEAMS_NON_INTERACTIVE:-0}" = 1 ]; then
+        return 0
+    fi
     log "$(msg github.title)"
     prompt_optional AGENTTEAMS_GITHUB_TOKEN "$(msg github.token_prompt)" "true" || return 0
 }
 
 step_skills() {
+    if [ "${AGENTTEAMS_QUICKSTART:-0}" = 1 ] || [ "${AGENTTEAMS_NON_INTERACTIVE:-0}" = 1 ]; then
+        return 0
+    fi
     log ""
     log "$(msg skills.title)"
     prompt_optional AGENTTEAMS_SKILLS_API_URL "$(msg skills.url_prompt)" || return 0
@@ -3139,18 +3287,24 @@ detect_installed_workspace() {
     ${DOCKER_CMD} inspect "${1:-${CONTROLLER_CONTAINER}}" --format '{{range .Mounts}}{{if or (eq .Destination "/root/agentteams-fs/agents/manager") (eq .Destination "/root/manager-workspace")}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true
 }
 
-# Ensure the data storage target exists and build the docker mount args.
-# Named volumes (no '/' — docker volume names cannot contain it) are created
-# when missing; host paths are created as directories. A bind path is never
-# passed to `docker volume create`.
+ensure_named_volume() {
+    local volume="$1" create_error
+    if ${DOCKER_CMD} volume inspect "${volume}" >/dev/null 2>&1 ||
+       create_error=$(${DOCKER_CMD} volume create "${volume}" 2>&1) ||
+       ${DOCKER_CMD} volume inspect "${volume}" >/dev/null 2>&1; then
+        return 0
+    fi
+    error "Cannot prepare data volume ${volume}: ${create_error}"
+    return 1
+}
+
+# A bind path is created on the host and never passed to volume create.
 prepare_data_volume() {
     local _vol="${AGENTTEAMS_DATA_DIR}"
     if [ "${_vol#/}" = "${_vol}" ]; then
-        if ! ${DOCKER_CMD} volume ls -q | grep -q "^${_vol}$"; then
-            ${DOCKER_CMD} volume create "${_vol}" > /dev/null
-        fi
+        ensure_named_volume "${_vol}" || return 1
     else
-        mkdir -p "${_vol}"
+        mkdir -p "${_vol}" || return 1
     fi
     DATA_MOUNT_ARGS=("-v" "${_vol}:/data")
 }
@@ -3292,11 +3446,6 @@ step_dashboard() {
     # to opt out.
     if [ "${AGENTTEAMS_QUICKSTART:-0}" = "1" ]; then
         _dashboard_merge_console_host
-        if [ "${AGENTTEAMS_DASHBOARD}" = "1" ]; then
-            log "$(msg dash.summary "${AGENTTEAMS_PORT_DASHBOARD}")"
-        else
-            log "$(msg dash.skip)"
-        fi
         export AGENTTEAMS_DASHBOARD AGENTTEAMS_DASHBOARD_VERSION AGENTTEAMS_PORT_DASHBOARD AGENTTEAMS_DASHBOARD_IMAGE AGENTTEAMS_HIGRESS_ADAPTER_MODE AGENTTEAMS_AI_GATEWAY_URL AGENTTEAMS_AI_GATEWAY_ADMIN_URL AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS
         return 0
     fi
@@ -3304,11 +3453,6 @@ step_dashboard() {
     if [ "${AGENTTEAMS_NON_INTERACTIVE}" = "1" ]; then
         _dashboard_merge_console_host
         AGENTTEAMS_DASHBOARD="${AGENTTEAMS_DASHBOARD:-1}"
-        if [ "${AGENTTEAMS_DASHBOARD}" = "1" ]; then
-            log "$(msg dash.summary "${AGENTTEAMS_PORT_DASHBOARD}")"
-        else
-            log "$(msg dash.skip)"
-        fi
         export AGENTTEAMS_DASHBOARD AGENTTEAMS_DASHBOARD_VERSION AGENTTEAMS_PORT_DASHBOARD AGENTTEAMS_DASHBOARD_IMAGE AGENTTEAMS_HIGRESS_ADAPTER_MODE AGENTTEAMS_AI_GATEWAY_URL AGENTTEAMS_AI_GATEWAY_ADMIN_URL AGENTTEAMS_AI_GATEWAY_ADMIN_ALLOWED_HOSTS
         return 0
     fi
@@ -3945,6 +4089,15 @@ verify_unified_entry() {
     return 1
 }
 
+# Reuse the installed Controller image's shell for Dashboard volume maintenance.
+run_dashboard_volume_command() {
+    local controller="$1" command="$2" image
+    shift 2
+    image=$(${DOCKER_CMD} container inspect --format '{{.Image}}' "${controller}") || return 1
+    [ -n "${image}" ] || return 1
+    ${DOCKER_CMD} run --rm --pull=never --user 0:0 --entrypoint /bin/sh "$@" "${image}" -c "${command}"
+}
+
 _start_dashboard() {
     AGENTTEAMS_DASHBOARD_READY=0
     local CTRL_CONTAINER="${CONTROLLER_CONTAINER}"
@@ -4031,7 +4184,7 @@ _start_dashboard() {
     # Pull or use local image
     if ! ${DOCKER_CMD} image inspect "${AGENTTEAMS_DASHBOARD_IMAGE}" >/dev/null 2>&1; then
         log "Pulling dashboard image: ${AGENTTEAMS_DASHBOARD_IMAGE}"
-        ${DOCKER_CMD} pull "${AGENTTEAMS_DASHBOARD_IMAGE}" 2>/dev/null || {
+        pull_image_live "" "${AGENTTEAMS_DASHBOARD_IMAGE}" || {
             log "WARNING: Could not pull dashboard image. Skipping."
             return 0
         }
@@ -4203,7 +4356,7 @@ _start_dashboard() {
     # config.json and writes .session-secret / .setup-token under
     # /data/agentteams-dashboard — must match configFilePath() in
     # src/lib/backend-config.ts.
-    ${DOCKER_CMD} volume create ${DASHBOARD_VOLUME} >/dev/null 2>&1 || true
+    ensure_named_volume "${DASHBOARD_VOLUME}" || return 1
     local _vol_args=()
     _vol_args+=(-v "${DASHBOARD_VOLUME}:/data/agentteams-dashboard")
 
@@ -4356,7 +4509,7 @@ _start_dashboard() {
         # explicitly; do not rely on && chaining into a later chown.
         local _import_script="mkdir -p /dest || exit 1; if [ -d /legacy ]; then cp -a /legacy/. /dest/ || exit 1; fi; if [ -d /overlay ]; then cp -a /overlay/. /dest/ || exit 1; fi; chown -R ${_dash_ids} /dest || exit 1"
 
-        if ! ${DOCKER_CMD} run --rm "${_import_vols[@]}" alpine:latest sh -c "${_import_script}" >/dev/null 2>&1; then
+        if ! run_dashboard_volume_command "${CTRL_CONTAINER}" "${_import_script}" "${_import_vols[@]}" >/dev/null 2>&1; then
             log "WARNING: failed to import exported Dashboard configuration into ${DASHBOARD_VOLUME}; leaving the old container in place"
             ${DOCKER_CMD} start "${DASHBOARD_CONTAINER}" >/dev/null 2>&1 || true
             rm -rf "${_export_dir}" 2>/dev/null || true
@@ -4367,7 +4520,7 @@ _start_dashboard() {
         rm -rf "${_export_dir}" 2>/dev/null || true
     else
         # Brand-new volume: ensure the Dashboard image UID can write state.
-        if ! ${DOCKER_CMD} run --rm -v "${DASHBOARD_VOLUME}:/dest" alpine:latest sh -c "mkdir -p /dest && chown -R ${_dash_ids} /dest" >/dev/null 2>&1; then
+        if ! run_dashboard_volume_command "${CTRL_CONTAINER}" "mkdir -p /dest && chown -R ${_dash_ids} /dest" -v "${DASHBOARD_VOLUME}:/dest" >/dev/null 2>&1; then
             log "WARNING: could not chown ${DASHBOARD_VOLUME} to ${_dash_ids}; Dashboard may be unable to write config/session/setup state"
         fi
     fi
@@ -4452,7 +4605,7 @@ install_manager() {
             _step_idx=$((_step_idx + 1))
             continue
         fi
-        if [ "${#_STEP_HISTORY[@]}" -gt 0 ]; then
+        if [ "${#_STEP_HISTORY[@]}" -gt 0 ] && [ "${AGENTTEAMS_QUICKSTART:-0}" != 1 ] && [ "${AGENTTEAMS_NON_INTERACTIVE:-0}" != 1 ]; then
             log "$(msg nav.back_hint)"
         fi
         STEP_RESULT=""
@@ -4659,7 +4812,8 @@ install_manager() {
         log "$(msg "${_pull_key}" "${_img}")"
         local _attempt=1
         while [ $_attempt -le 3 ]; do
-            if run_logged ${DOCKER_CMD} pull "${_img}"; then
+            if pull_image_live "" "${_img}"; then
+                log "$(msg output.image_ready "${_img}")"
                 return 0
             fi
             if [ $_attempt -lt 3 ]; then
@@ -4672,21 +4826,35 @@ install_manager() {
         return 1
     }
 
-    # Embedded controller image (resolve versioned tag, fallback to latest)
-    resolve_embedded_image
-    if [ "${AGENTTEAMS_USE_EMBEDDED}" = "1" ] && [ -n "${AGENTTEAMS_INSTALL_EMBEDDED_IMAGE:-}" ]; then
-        _pull_image "${EMBEDDED_IMAGE}" "install.image.embedded_exists" "install.image.pulling_embedded"
-    fi
-
-    # Manager image is always required (select based on runtime)
-    local _selected_manager_image
+    # Automatic version selection already prepared the image list above.
+    # Prepare explicitly selected versions here using the same progress output.
+    local _selected_manager_image _dashboard_image _image_count
     _selected_manager_image="$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")"
-    _pull_image "${_selected_manager_image}" "install.image.exists" "install.image.pulling_manager"
-    if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
-        _pull_image "${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}" "install.image.dashboard_exists" "install.image.pulling_dashboard"
+    if [ "${AGENTTEAMS_AUTO_VERSION:-0}" != 1 ]; then
+        _dashboard_image="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}"
+        local _planned_images=("${EMBEDDED_IMAGE}" "${_selected_manager_image}")
+        if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
+            _planned_images+=("${_dashboard_image}")
+        fi
+        _image_count=${#_planned_images[@]}
+        print_image_plan "${_planned_images[@]}"
+        log "$(msg output.image_current 1 "${_image_count}" "${EMBEDDED_IMAGE}")"
+        resolve_embedded_image
+        if [ "${AGENTTEAMS_USE_EMBEDDED}" = "1" ] && [ -n "${AGENTTEAMS_INSTALL_EMBEDDED_IMAGE:-}" ]; then
+            _pull_image "${EMBEDDED_IMAGE}" "install.image.embedded_exists" "install.image.pulling_embedded"
+        fi
+        log "$(msg output.image_current 2 "${_image_count}" "${_selected_manager_image}")"
+        _pull_image "${_selected_manager_image}" "install.image.exists" "install.image.pulling_manager"
+        if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
+            log "$(msg output.image_current 3 "${_image_count}" "${_dashboard_image}")"
+            _pull_image "${_dashboard_image}" "install.image.dashboard_exists" "install.image.pulling_dashboard"
+        fi
+    else
+        resolve_embedded_image
     fi
 
     check_unified_entry_images || exit 1
+    prepare_bwrap_apparmor || die "Could not prepare the Bubblewrap AppArmor profile on the container host."
 
     # Write .env file
     AGENTTEAMS_HIGRESS_WASM_PLUGIN_REGISTRY="${AGENTTEAMS_HIGRESS_WASM_PLUGIN_REGISTRY:-higress-registry.cn-hangzhou.cr.aliyuncs.com}"
@@ -5073,6 +5241,7 @@ CREDEOF
             -e "${_ctrl_env_prefix}LLM_API_KEY=${AGENTTEAMS_LLM_API_KEY}"
             -e "${_ctrl_env_prefix}DEFAULT_MODEL=${AGENTTEAMS_DEFAULT_MODEL}"
             -e "${_ctrl_env_prefix}MANAGER_GATEWAY_KEY=${AGENTTEAMS_MANAGER_GATEWAY_KEY}"
+            -e "${_ctrl_env_prefix}BWRAP_APPARMOR_READY=${BWRAP_APPARMOR_READY:-0}"
             -e "${_ctrl_env_prefix}MANAGER_RUNTIME=${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}"
             -e "${_ctrl_env_prefix}MANAGER_IMAGE=${_selected_manager_image}"
             -e "${_ctrl_env_prefix}DEFAULT_WORKER_RUNTIME=${AGENTTEAMS_DEFAULT_WORKER_RUNTIME:-codex}"
@@ -5269,7 +5438,7 @@ CREDEOF
         local _mgr_max=300
         while [ $_mgr_wait -lt $_mgr_max ]; do
             if ${DOCKER_CMD} ps --format '{{.Names}}' 2>/dev/null | grep -q "^${MANAGER_CONTAINER}$" &&
-                [ "$(${DOCKER_CMD} inspect --format '{{.Config.Image}}' "${MANAGER_CONTAINER}" 2>/dev/null)" = "${_selected_manager_image}" ]; then
+                manager_uses_image "${_selected_manager_image}"; then
                 log "$(msg output.manager_detected "${_mgr_wait}")"
                 break
             fi
