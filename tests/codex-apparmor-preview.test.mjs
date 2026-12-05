@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const source = fs.readFileSync(new URL('../public/install-preview.sh', import.meta.url), 'utf8');
-const prepare = source.match(/^prepare_codex_apparmor\(\) \{\n[\s\S]*?^\}/m)[0];
+const prepare = source.match(/^prepare_bwrap_apparmor\(\) \{\n[\s\S]*?^\}/m)[0];
 
 for (const [engine, security, label, loadStatus, ready, status] of [
   ['docker', '["name=apparmor"]', '1', 0, 1, 0],
@@ -21,11 +21,11 @@ for (const [engine, security, label, loadStatus, ready, status] of [
       engine() { if [ "$1" = image ]; then echo "$LABEL"; else echo "$SECURITY"; fi; }
       docker() { engine "$@"; }
       podman() { engine "$@"; }
-      install_codex_apparmor_profile() { return "$LOAD_STATUS"; }
+      install_bwrap_apparmor_profile() { return "$LOAD_STATUS"; }
       ${prepare}
-      prepare_codex_apparmor
+      prepare_bwrap_apparmor
       rc=$?
-      echo "$CODEX_APPARMOR_READY"
+      echo "$BWRAP_APPARMOR_READY"
       exit "$rc"
     `;
     const result = spawnSync('bash', ['-c', shell], { encoding: 'utf8', env: {
