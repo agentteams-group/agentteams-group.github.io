@@ -83,12 +83,21 @@ test('Dashboard creates, mounts and initializes the same isolated volume', (t) =
     ${fn('resolve_resource_names')}
     resolve_resource_names
     log() { :; }; msg() { :; }; curl() { return 0; }
-    mock_docker() { printf 'DOCKER:%s\\n' "$*" >> "$TRACE_FILE"; }
+    mock_docker() {
+      printf 'DOCKER:%s\\n' "$*" >> "$TRACE_FILE"
+      case "$1 $2" in
+        'volume inspect') return 1 ;;
+        'container inspect') echo sha256:controller ;;
+      esac
+    }
     DOCKER_CMD=mock_docker
     AGENTTEAMS_USE_EMBEDDED=1
     AGENTTEAMS_DASHBOARD=1
     AGENTTEAMS_REGISTRY=example.invalid
     ${fn('run_logged')}
+    ${fn('pull_image_live')}
+    ${fn('ensure_named_volume')}
+    ${fn('run_dashboard_volume_command')}
     ${fn('prepare_unified_entry')}
     ${fn('verify_unified_entry')}
     ${fn('_start_dashboard')}
@@ -214,7 +223,9 @@ for (const [scenario, containers, volumes, reply, nonInteractive, expected] of [
         }
         docker(){
           case "$1" in
-            volume) [ "$VOLUMES" != '<error>' ] || return 1; printf '%s\\n' "$VOLUMES" ;;
+            volume) [ "$VOLUMES" != '<error>' ] || return 1
+              if [ "$2" = inspect ]; then [ "$3" = "$VOLUMES" ]; return; fi
+              printf '%s\\n' "$VOLUMES" ;;
             ps) printf '%s\\n' "$CONTAINERS" ;;
             *) exit 91 ;;
           esac
