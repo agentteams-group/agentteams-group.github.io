@@ -147,7 +147,7 @@ function Invoke-DockerLogged {
     param([string[]]$DockerArgs)
     $output = (& docker @DockerArgs 2>&1 | Out-String)
     $exitCode = $LASTEXITCODE
-    if ($output) { Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value $output }
+    if ($output) { Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value $output }
     if ($exitCode -ne 0) { Write-Host $output -ForegroundColor Red }
     $global:LASTEXITCODE = $exitCode
 }
@@ -208,11 +208,11 @@ function Update-InstalledManagerImage {
     for ($elapsed = 0; $elapsed -lt 60; $elapsed += 2) {
         $output = (docker exec $script:CONTROLLER_CONTAINER agt update manager --name default --image $Image @runtimeArgs 2>&1 | Out-String)
         $exitCode = $LASTEXITCODE
-        if ($output) { Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value $output }
+        if ($output) { Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value $output }
         if ($exitCode -eq 0) { return }
         Start-Sleep -Seconds 2
     }
-    Write-Error (Get-Msg 'output.update_manager_failed' -f $script:AGENTTEAMS_LOG_FILE)
+    Write-Error (Get-Msg 'output.update_manager_failed' -f "$script:AGENTTEAMS_LOG_FILE.details")
 }
 
 function Write-Error {
@@ -359,6 +359,8 @@ $script:Messages = @{
     "output.update_manager_failed" = @{ zh = "Manager 镜像更新失败，请查看详细日志：{0}"; en = "Manager image update failed. Check the detailed log: {0}" }
     "output.next_model_other" = @{ zh = "请先检查模型配置，再开始对话。"; en = "Check your model settings before starting a conversation." }
     "output.runtime_missing" = @{ zh = "Docker 尚未就绪。请安装并打开 Docker Desktop，等待引擎启动。"; en = "Docker is not ready. Install Docker Desktop, open it, and wait until the engine is running." }
+    "output.runtime_server" = @{ zh = "Windows Server 需要可用的 Linux 容器引擎。请确认宿主机支持虚拟化，在当前 Windows 用户下安装 WSL 2 和 Podman CLI，然后重试。"; en = "Windows Server needs a Linux container engine. Verify host virtualization support and install WSL 2 and the Podman CLI for the current Windows user, then retry." }
+    "error.podman_machine" = @{ zh = "Podman Machine 无法启动。请检查上方的 Podman 错误和 wsl --status，完成所需的安装或重启后重试。"; en = "Podman Machine could not start. Check the Podman error above and wsl --status, complete any required installation or restart, then retry." }
     "output.runtime_setup" = @{ zh = "如果 Docker 提示安装 WSL 2 或重启，请完成后重新运行安装命令。"; en = "If Docker asks for WSL 2 or a restart, complete setup, then run this install command again." }
     "output.runtime_wait" = @{ zh = "最多等待 15 分钟，每 3 秒检查一次。按 Ctrl+C 取消。"; en = "Waiting up to 15 minutes; checking every 3 seconds. Press Ctrl+C to cancel." }
     "output.runtime_progress" = @{ zh = "等待 Docker/Podman 就绪（已等待 {0}s，最多 900s）..."; en = "Still waiting for Docker/Podman ({0}s / 900s). Start your container engine to continue." }
@@ -2846,7 +2848,7 @@ function Install-Manager {
         # Migrate from legacy location (current directory) if needed
         $legacyEnvFile = ".\$($script:MANAGER_CONTAINER).env"
         if (-not (Test-Path $_envFile) -and (Test-Path $legacyEnvFile)) {
-            Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value "Migrating $legacyEnvFile to $_envFile"
+            Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value "Migrating $legacyEnvFile to $_envFile"
             Move-Item $legacyEnvFile $_envFile -ErrorAction SilentlyContinue
         }
         if (Test-Path $_envFile) {
@@ -3213,7 +3215,7 @@ function Install-Manager {
             } else {
                 $dockerArgs += @("-v", "//var/run/docker.sock:/var/run/docker.sock")
                 $dockerArgs += @("--security-opt", "label=disable")
-                Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "install.socket_detected" -f "//var/run/docker.sock")
+                Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "install.socket_detected" -f "//var/run/docker.sock")
             }
         }
 
@@ -3229,7 +3231,7 @@ function Install-Manager {
 
         $shareDockerPath = ConvertTo-DockerPath -Path $config.HOST_SHARE_DIR
         $dockerArgs += @("-v", "${shareDockerPath}:/host-share")
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
 
         if ($env:AGENTTEAMS_YOLO -eq "1") {
             $dockerArgs += @("-e", "AGENTTEAMS_YOLO=1")
@@ -3315,7 +3317,7 @@ function Install-Manager {
         $backup = "$($script:AGENTTEAMS_ENV_FILE).before-upgrade-$(Get-Date -Format yyyyMMddHHmmss)"
         Copy-Item -LiteralPath $script:AGENTTEAMS_ENV_FILE -Destination $backup -ErrorAction Stop
         Write-Log (Get-Msg "output.backup")
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value "Config backup: $backup"
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value "Config backup: $backup"
     }
     # Write env file
     New-EnvFile -Config $config -Path $script:AGENTTEAMS_ENV_FILE
@@ -3632,7 +3634,7 @@ function Install-Manager {
         $ctrlArgs += @("-v", "$($config.DATA_DIR):/data")
         $wsDockerPath = ConvertTo-DockerPath -Path $config.WORKSPACE_DIR
         $ctrlArgs += @("-v", "${wsDockerPath}:/root/agentteams-fs/agents/manager")
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
 
         if ($config.UNIFIED_ENTRY -eq '1') {
             $ctrlArgs += @('-e', 'AGENTTEAMS_UNIFIED_ENTRY_ENABLED=true',
@@ -3713,7 +3715,7 @@ function Install-Manager {
         Wait-ManagerReady -Container "$($script:MANAGER_CONTAINER)" | Out-Null
         Wait-MatrixReady -Container "$($script:CONTROLLER_CONTAINER)" | Out-Null
 
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "install.welcome_msg.background")
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "install.welcome_msg.background")
     } else {
         # Run container (legacy path)
         Write-Log (Get-Msg "install.starting_manager")
@@ -3932,7 +3934,7 @@ function Uninstall-AgentTeams {
     if (Test-Path $script:AGENTTEAMS_LOG_FILE) {
         Write-Log (Get-Msg "uninstall.removing_log" -f $script:AGENTTEAMS_LOG_FILE)
         try { Stop-Transcript *>$null } catch {}
-        Remove-Item -Force $script:AGENTTEAMS_LOG_FILE -ErrorAction SilentlyContinue
+        Remove-Item -Force $script:AGENTTEAMS_LOG_FILE, "$script:AGENTTEAMS_LOG_FILE.details" -ErrorAction SilentlyContinue
     }
 
     Write-Log ""
@@ -3943,38 +3945,71 @@ function Uninstall-AgentTeams {
 # Main Entry Point
 # ============================================================
 
+function Start-InstallerPodmanMachine {
+    # Respect explicit connections, including a remote service that happens to be offline.
+    if ($env:CONTAINER_HOST -or $env:CONTAINER_CONNECTION) { return }
+    $json = podman system connection list --format json 2>$null
+    if ($LASTEXITCODE -ne 0) { return }
+    $selected = $json | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.Default }
+    if ($selected -and -not $selected.IsMachine) { return }
+
+    $json = podman machine list --format json 2>$null
+    if ($LASTEXITCODE -ne 0) { return }
+    $machines = @($json | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.Name })
+    if (-not $machines -and -not $selected) {
+        podman machine init --now | Out-Host
+    } else {
+        $machine = $machines | Where-Object { $_.Name -eq $selected.Name -or "$($_.Name)-root" -eq $selected.Name }
+        if (@($machine).Count -ne 1 -or -not $machine -or $machine.Running -or $machine.Starting) { return }
+        podman machine start $machine.Name | Out-Host
+    }
+    if ($LASTEXITCODE -ne 0) { Write-Error (Get-Msg 'error.podman_machine') }
+}
+
 function Ensure-ContainerRuntime {
+    # A newly installed CLI may be missing from this PowerShell process's PATH.
+    $env:PATH = "$env:PATH;$env:ProgramFiles\Docker\Docker\resources\bin;$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:LOCALAPPDATA\Programs\Podman;$env:ProgramFiles\Podman"
     if (Test-DockerRunning) { return }
+    $dockerDesktop = @("$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe", "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $isServer = $env:OS -eq 'Windows_NT' -and (Get-ItemPropertyValue 'HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions' ProductType -ErrorAction SilentlyContinue) -in @('ServerNT','LanmanNT')
+    $podmanPrepared = $false
     if (Get-Command podman -ErrorAction SilentlyContinue) {
         & podman info *> $null
+        if ($LASTEXITCODE -ne 0 -and -not $dockerDesktop) {
+            Start-InstallerPodmanMachine
+            $podmanPrepared = $true
+            & podman info *> $null
+        }
         if ($LASTEXITCODE -eq 0) {
             Set-Alias -Name docker -Value podman -Scope Script
             return
         }
     }
-    if ($script:AGENTTEAMS_NON_INTERACTIVE) { Write-Error (Get-Msg 'error.docker_not_running') }
-    $dockerDesktop = @("$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe", "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $missing = if ($isServer) { 'output.runtime_server' } else { 'error.docker_not_running' }
+    if ($script:AGENTTEAMS_NON_INTERACTIVE) { Write-Error (Get-Msg $missing) }
     if ($dockerDesktop) { Start-Process $dockerDesktop }
-    elseif (Get-Command podman -ErrorAction SilentlyContinue) { Write-Log 'podman machine start' }
-    else {
-        $guide = 'https://docs.docker.com/desktop/setup/install/windows-install/'
-        Write-Log "Docker Desktop: $guide"
+    elseif (-not (Get-Command podman -ErrorAction SilentlyContinue)) {
+        $guide = if ($isServer) { 'https://podman.io/docs/installation' } else { 'https://docs.docker.com/desktop/setup/install/windows-install/' }
+        Write-Log $guide
         Start-Process $guide
     }
     if ($script:AGENTTEAMS_LANGUAGE -eq 'zh') { Write-Log '请安装并启动容器工具。此窗口会等待引擎就绪，然后自动继续（Ctrl+C 取消）。' }
     else { Write-Log 'Install and start your container tool. This window will continue when the engine is ready (Ctrl+C to cancel).' }
-    Write-Log (Get-Msg 'output.runtime_missing')
+    if ($isServer) { Write-Log (Get-Msg 'output.runtime_server') } else { Write-Log (Get-Msg 'output.runtime_missing') }
     Write-Log (Get-Msg 'output.runtime_setup')
     Write-Log (Get-Msg 'output.runtime_wait')
     $started = Get-Date
     $nextStatus = $started
     $deadline = $started.AddMinutes(15)
-    $env:PATH = "$env:PATH;$env:ProgramFiles\Docker\Docker\resources\bin;$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
     while ((Get-Date) -lt $deadline) {
-        # Newly installed desktop tools may not be on this shell's original PATH.
         if (Test-DockerRunning) { return }
         if (Get-Command podman -ErrorAction SilentlyContinue) {
             & podman info *> $null
+            if ($LASTEXITCODE -ne 0 -and -not $dockerDesktop -and -not $podmanPrepared) {
+                Start-InstallerPodmanMachine
+                $podmanPrepared = $true
+                & podman info *> $null
+            }
             if ($LASTEXITCODE -eq 0) { Set-Alias -Name docker -Value podman -Scope Script; return }
         }
         if ((Get-Date) -ge $nextStatus) {
@@ -3984,7 +4019,7 @@ function Ensure-ContainerRuntime {
         }
         Start-Sleep -Seconds 3
     }
-    Write-Error (Get-Msg 'error.docker_not_running')
+    Write-Error (Get-Msg $missing)
 }
 
 
@@ -4019,11 +4054,11 @@ function Get-DashboardBrowserUrl {
 function Assert-UnifiedEntryImages {
     if ($script:config.UNIFIED_ENTRY -ne '1') { return }
     if ($script:AGENTTEAMS_USE_EMBEDDED -ne '1') { throw 'Unified entry requires the embedded Controller.' }
-    $label = docker image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' $script:EMBEDDED_IMAGE
-    if ($LASTEXITCODE -ne 0 -or "$label".Trim() -ne '1') { throw 'Controller image does not support unified entry; existing services have not been stopped.' }
+    $labels = docker image inspect --format '{{json .Config.Labels}}' $script:EMBEDDED_IMAGE
+    if ($LASTEXITCODE -ne 0 -or ($labels | ConvertFrom-Json).'io.agentteams.unified-entry' -ne '1') { throw 'Controller image does not support unified entry; existing services have not been stopped.' }
     if ($script:config.DASHBOARD -ne '0') {
-        $label = docker image inspect --format '{{index .Config.Labels "io.agentteams.dashboard-base-path"}}' $script:config.DASHBOARD_IMAGE
-        if ($LASTEXITCODE -ne 0 -or "$label".Trim() -ne '/dashboard') { throw 'Dashboard image must support /dashboard; existing services have not been stopped.' }
+        $labels = docker image inspect --format '{{json .Config.Labels}}' $script:config.DASHBOARD_IMAGE
+        if ($LASTEXITCODE -ne 0 -or ($labels | ConvertFrom-Json).'io.agentteams.dashboard-base-path' -ne '/dashboard') { throw 'Dashboard image must support /dashboard; existing services have not been stopped.' }
     }
 }
 

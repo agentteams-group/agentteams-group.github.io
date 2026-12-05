@@ -8,7 +8,7 @@
   "licenseSha256": "a86f8b59d8c5b7b5d94bf5b4926a6a7c0df20e6255569528ed45f0f3732ee9fd",
   "powershell": {
     "sourceURL": "https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install.ps1",
-    "sha256": "90f9cc6b35f9a0814f5d23334add3cd92b80725c5c5568fb9ed8abecd1533016"
+    "sha256": "d7e371556b9eee268d95135d60918c6e0e30b0e310930d1d1dbbae3073002531"
   },
   "maintainedIn": "agentteams-group/agentteams-group.github.io",
   "importedFrom": {
