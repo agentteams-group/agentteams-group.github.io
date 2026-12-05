@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const sh = fs.readFileSync(new URL('../public/install.sh', import.meta.url), 'utf8');
+const preview = fs.readFileSync(new URL('../public/install-preview.sh', import.meta.url), 'utf8');
 const ps = fs.readFileSync(new URL('../public/install.ps1', import.meta.url), 'utf8');
-function fn(name) {
-  const match = sh.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}`, 'm'));
+function fn(name, source = sh) {
+  const match = source.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}`, 'm'));
   assert.ok(match, name);
   return match[0];
 }
@@ -37,9 +38,9 @@ test('Bash wizard offers Hermes, DeepSeek and Codex while preserving the existin
 });
 
 test('new Harnesses wait for Controller readiness rather than a live process', () => {
-  for (const runtime of ['hermes','deepseek-harness','codex']) {
+  for (const [runtime, source] of [['hermes', sh], ['deepseek-harness', sh], ['codex', sh], ['claudecode', preview], ['openhuman', preview]]) {
     for (const ready of ['true','false']) {
-      const result = bash(`DOCKER_CMD=mock_docker; mock_docker(){ case "$*" in *'agt get managers default -o json') printf '{"ready":${ready}}';; *) exit 90;; esac; }; sleep(){ :; }; ${fn('wait_manager_ready')}; wait_manager_ready test-manager`, {
+      const result = bash(`DOCKER_CMD=mock_docker; mock_docker(){ case "$*" in *'agt get managers default -o json') printf '{"ready":${ready}}';; *) exit 90;; esac; }; sleep(){ :; }; ${fn('wait_manager_ready', source)}; wait_manager_ready test-manager`, {
         AGENTTEAMS_MANAGER_RUNTIME: runtime, AGENTTEAMS_READY_TIMEOUT: '1', CONTROLLER_CONTAINER: 'test-controller',
       });
       assert.equal(result.status, ready === 'true' ? 0 : 70, result.stderr);
