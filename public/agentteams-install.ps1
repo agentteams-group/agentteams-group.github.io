@@ -147,7 +147,7 @@ function Invoke-DockerLogged {
     param([string[]]$DockerArgs)
     $output = (& docker @DockerArgs 2>&1 | Out-String)
     $exitCode = $LASTEXITCODE
-    if ($output) { Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value $output }
+    if ($output) { Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value $output }
     if ($exitCode -ne 0) { Write-Host $output -ForegroundColor Red }
     $global:LASTEXITCODE = $exitCode
 }
@@ -208,11 +208,11 @@ function Update-InstalledManagerImage {
     for ($elapsed = 0; $elapsed -lt 60; $elapsed += 2) {
         $output = (docker exec $script:CONTROLLER_CONTAINER agt update manager --name default --image $Image @runtimeArgs 2>&1 | Out-String)
         $exitCode = $LASTEXITCODE
-        if ($output) { Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value $output }
+        if ($output) { Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value $output }
         if ($exitCode -eq 0) { return }
         Start-Sleep -Seconds 2
     }
-    Write-Error (Get-Msg 'output.update_manager_failed' -f $script:AGENTTEAMS_LOG_FILE)
+    Write-Error (Get-Msg 'output.update_manager_failed' -f "$script:AGENTTEAMS_LOG_FILE.details")
 }
 
 function Write-Error {
@@ -2846,7 +2846,7 @@ function Install-Manager {
         # Migrate from legacy location (current directory) if needed
         $legacyEnvFile = ".\$($script:MANAGER_CONTAINER).env"
         if (-not (Test-Path $_envFile) -and (Test-Path $legacyEnvFile)) {
-            Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value "Migrating $legacyEnvFile to $_envFile"
+            Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value "Migrating $legacyEnvFile to $_envFile"
             Move-Item $legacyEnvFile $_envFile -ErrorAction SilentlyContinue
         }
         if (Test-Path $_envFile) {
@@ -3213,7 +3213,7 @@ function Install-Manager {
             } else {
                 $dockerArgs += @("-v", "//var/run/docker.sock:/var/run/docker.sock")
                 $dockerArgs += @("--security-opt", "label=disable")
-                Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "install.socket_detected" -f "//var/run/docker.sock")
+                Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "install.socket_detected" -f "//var/run/docker.sock")
             }
         }
 
@@ -3229,7 +3229,7 @@ function Install-Manager {
 
         $shareDockerPath = ConvertTo-DockerPath -Path $config.HOST_SHARE_DIR
         $dockerArgs += @("-v", "${shareDockerPath}:/host-share")
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
 
         if ($env:AGENTTEAMS_YOLO -eq "1") {
             $dockerArgs += @("-e", "AGENTTEAMS_YOLO=1")
@@ -3315,7 +3315,7 @@ function Install-Manager {
         $backup = "$($script:AGENTTEAMS_ENV_FILE).before-upgrade-$(Get-Date -Format yyyyMMddHHmmss)"
         Copy-Item -LiteralPath $script:AGENTTEAMS_ENV_FILE -Destination $backup -ErrorAction Stop
         Write-Log (Get-Msg "output.backup")
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value "Config backup: $backup"
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value "Config backup: $backup"
     }
     # Write env file
     New-EnvFile -Config $config -Path $script:AGENTTEAMS_ENV_FILE
@@ -3632,7 +3632,7 @@ function Install-Manager {
         $ctrlArgs += @("-v", "$($config.DATA_DIR):/data")
         $wsDockerPath = ConvertTo-DockerPath -Path $config.WORKSPACE_DIR
         $ctrlArgs += @("-v", "${wsDockerPath}:/root/agentteams-fs/agents/manager")
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "host_share.sharing" -f $config.HOST_SHARE_DIR)
 
         if ($config.UNIFIED_ENTRY -eq '1') {
             $ctrlArgs += @('-e', 'AGENTTEAMS_UNIFIED_ENTRY_ENABLED=true',
@@ -3713,7 +3713,7 @@ function Install-Manager {
         Wait-ManagerReady -Container "$($script:MANAGER_CONTAINER)" | Out-Null
         Wait-MatrixReady -Container "$($script:CONTROLLER_CONTAINER)" | Out-Null
 
-        Add-Content -LiteralPath $script:AGENTTEAMS_LOG_FILE -Value (Get-Msg "install.welcome_msg.background")
+        Add-Content -LiteralPath "$script:AGENTTEAMS_LOG_FILE.details" -Value (Get-Msg "install.welcome_msg.background")
     } else {
         # Run container (legacy path)
         Write-Log (Get-Msg "install.starting_manager")
@@ -3932,7 +3932,7 @@ function Uninstall-AgentTeams {
     if (Test-Path $script:AGENTTEAMS_LOG_FILE) {
         Write-Log (Get-Msg "uninstall.removing_log" -f $script:AGENTTEAMS_LOG_FILE)
         try { Stop-Transcript *>$null } catch {}
-        Remove-Item -Force $script:AGENTTEAMS_LOG_FILE -ErrorAction SilentlyContinue
+        Remove-Item -Force $script:AGENTTEAMS_LOG_FILE, "$script:AGENTTEAMS_LOG_FILE.details" -ErrorAction SilentlyContinue
     }
 
     Write-Log ""
@@ -4019,11 +4019,11 @@ function Get-DashboardBrowserUrl {
 function Assert-UnifiedEntryImages {
     if ($script:config.UNIFIED_ENTRY -ne '1') { return }
     if ($script:AGENTTEAMS_USE_EMBEDDED -ne '1') { throw 'Unified entry requires the embedded Controller.' }
-    $label = docker image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' $script:EMBEDDED_IMAGE
-    if ($LASTEXITCODE -ne 0 -or "$label".Trim() -ne '1') { throw 'Controller image does not support unified entry; existing services have not been stopped.' }
+    $labels = docker image inspect --format '{{json .Config.Labels}}' $script:EMBEDDED_IMAGE
+    if ($LASTEXITCODE -ne 0 -or ($labels | ConvertFrom-Json).'io.agentteams.unified-entry' -ne '1') { throw 'Controller image does not support unified entry; existing services have not been stopped.' }
     if ($script:config.DASHBOARD -ne '0') {
-        $label = docker image inspect --format '{{index .Config.Labels "io.agentteams.dashboard-base-path"}}' $script:config.DASHBOARD_IMAGE
-        if ($LASTEXITCODE -ne 0 -or "$label".Trim() -ne '/dashboard') { throw 'Dashboard image must support /dashboard; existing services have not been stopped.' }
+        $labels = docker image inspect --format '{{json .Config.Labels}}' $script:config.DASHBOARD_IMAGE
+        if ($LASTEXITCODE -ne 0 -or ($labels | ConvertFrom-Json).'io.agentteams.dashboard-base-path' -ne '/dashboard') { throw 'Dashboard image must support /dashboard; existing services have not been stopped.' }
     }
 }
 

@@ -127,3 +127,23 @@ for (const language of ['zh', 'en']) {
     assert.match(result.stdout, language === 'zh' ? /等待 Docker\/Podman 就绪/ : /Still waiting for Docker\/Podman/);
   });
 }
+
+test('PowerShell writes container diagnostics while the transcript file is locked', { skip: !hasPowerShell }, () => {
+  const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `
+    $ErrorActionPreference='Stop'; $tokens=$null; $errors=$null
+    $ast=[System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$tokens,[ref]$errors)
+    $fn=$ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-DockerLogged'},$true)
+    Invoke-Expression $fn.Extent.Text
+    $script:AGENTTEAMS_LOG_FILE=[IO.Path]::GetTempFileName()
+    $locked=[IO.File]::Open($script:AGENTTEAMS_LOG_FILE,'Open','ReadWrite','None')
+    try {
+      function docker { 'pull detail'; $global:LASTEXITCODE=0 }
+      Invoke-DockerLogged -DockerArgs @('pull','test-image')
+      if($LASTEXITCODE -ne 0 -or (Get-Content "$script:AGENTTEAMS_LOG_FILE.details" -Raw) -notmatch 'pull detail'){throw 'Missing command diagnostics'}
+    } finally {
+      $locked.Dispose()
+      Remove-Item $script:AGENTTEAMS_LOG_FILE,"$script:AGENTTEAMS_LOG_FILE.details" -ErrorAction SilentlyContinue
+    }
+  `], { input: source, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});

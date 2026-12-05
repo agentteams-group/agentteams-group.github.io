@@ -106,7 +106,12 @@ test('PowerShell unified entry preserves upgrades and validates image capabiliti
     $env:AGENTTEAMS_UNIFIED_ENTRY='1'; $script:config.DASHBOARD_IMAGE='custom:test'; Initialize-UnifiedEntry
     if($script:config.DASHBOARD_IMAGE -ne 'custom:test'){throw 'Custom image was replaced'}
     $script:capability='1'
-    function docker { $global:LASTEXITCODE=0; if($args -contains 'core:test'){return $script:capability}; return '/dashboard' }
+    function docker {
+      if($args -notcontains '{{json .Config.Labels}}'){throw 'Expected a native argument without embedded quotes'}
+      $global:LASTEXITCODE=0
+      if($args -contains 'core:test'){return (@{'io.agentteams.unified-entry'=$script:capability}|ConvertTo-Json -Compress)}
+      return '{"io.agentteams.dashboard-base-path":"/dashboard"}'
+    }
     Assert-UnifiedEntryImages
     $script:capability=''; $failed=$false
     try { Assert-UnifiedEntryImages } catch { $failed=$true }
