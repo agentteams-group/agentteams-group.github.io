@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const bashSource = fs.readFileSync(new URL('../public/install.sh', import.meta.url), 'utf8');
+const previewSource = fs.readFileSync(new URL('../public/install-preview.sh', import.meta.url), 'utf8');
 const psSource = fs.readFileSync(new URL('../public/install.ps1', import.meta.url), 'utf8');
-function fn(name) {
-  const found = bashSource.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}`, 'm'));
+function fn(name, source = bashSource) {
+  const found = source.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}`, 'm'));
   assert.ok(found, `Missing Bash function: ${name}`);
   return found[0];
 }
+const previewFn = (name) => fn(name, previewSource);
 const plain = (text) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
 
 for (const language of ['zh', 'en']) {
@@ -105,6 +107,155 @@ test('Docker details are logged silently and command failures keep their exit st
   assert.doesNotMatch(result.stdout, /container-id/);
   assert.match(fs.readFileSync(log, 'utf8'), /container-id/);
   assert.match(result.stderr, /registry-error/);
+});
+
+test('quick start applies quiet defaults while preserving caller overrides', () => {
+  for (const mode of ['AGENTTEAMS_QUICKSTART=1', 'AGENTTEAMS_NON_INTERACTIVE=1']) {
+    const result = spawnSync('bash', ['-c', `set -e
+      ${['step_llm', 'step_ports', 'step_domains', 'step_github', 'step_skills', 'step_dashboard'].map(previewFn).join('\n')}
+      log() { echo "$*"; }
+      AGENTTEAMS_LANGUAGE=zh
+      ${mode}
+      AGENTTEAMS_PORT_GATEWAY=28080
+      AGENTTEAMS_AI_GATEWAY_DOMAIN=custom.example
+      AGENTTEAMS_LLM_API_KEY=test-key
+      AGENTTEAMS_SKILLS_API_URL=https://skills.sh
+      step_llm; step_ports; step_domains; step_github; step_skills; step_dashboard
+      printf '%s\\n' "$AGENTTEAMS_PORT_GATEWAY $AGENTTEAMS_PORT_CONSOLE $AGENTTEAMS_MATRIX_DOMAIN $AGENTTEAMS_AI_GATEWAY_DOMAIN $AGENTTEAMS_LLM_API_KEY $AGENTTEAMS_SKILLS_API_URL $AGENTTEAMS_PORT_DASHBOARD"
+    `], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), '28080 18001 matrix-local.agentteams.io:28080 custom.example test-key https://skills.sh 13000');
+  }
+});
+
+test('automatic image preparation lists images before pulls and shows each position', () => {
+  const result = spawnSync('bash', ['-c', `set -e
+    ${['msg', 'print_image_plan', '_check_version_images'].map(previewFn).join('\n')}
+    log() { printf '%s\\n' "$*"; }
+    resolve_image_tags() { EMBEDDED_IMAGE=controller:test; }
+    manager_image_for_runtime() { echo manager:test; }
+    _check_install_image() { echo "pull $1"; }
+    prepare_dashboard_helper_image() { echo "pull $DASHBOARD_HELPER_IMAGE"; }
+    AGENTTEAMS_LANGUAGE=en
+    AGENTTEAMS_DASHBOARD_IMAGE=dashboard:test
+    DASHBOARD_HELPER_IMAGE=docker.io/library/alpine:latest
+    _check_version_images test linux/amd64
+    AGENTTEAMS_DASHBOARD=0 _check_version_images test linux/amd64
+  `], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split('\n'), [
+    'Preparing installation images (4 total)',
+    '  1. controller:test',
+    '  2. manager:test',
+    '  3. dashboard:test',
+    '  4. docker.io/library/alpine:latest',
+    'Worker images are downloaded on demand.',
+    '[1/4] controller:test', 'pull controller:test',
+    '[2/4] manager:test', 'pull manager:test',
+    '[3/4] dashboard:test', 'pull dashboard:test',
+    '[4/4] docker.io/library/alpine:latest', 'pull docker.io/library/alpine:latest',
+    'Preparing installation images (2 total)',
+    '  1. controller:test',
+    '  2. manager:test',
+    'Worker images are downloaded on demand.',
+    '[1/2] controller:test', 'pull controller:test',
+    '[2/2] manager:test', 'pull manager:test',
+  ]);
+});
+
+test('preview reports the configured host ports for each entry mode', () => {
+  const result = spawnSync('bash', ['-c', `set -e
+    ${['msg', 'print_install_summary', 'unified_entry_url', 'dashboard_browser_url'].map(previewFn).join('\n')}
+    log() { printf '%s\\n' "$*"; }
+    AGENTTEAMS_LANGUAGE=en
+    AGENTTEAMS_LOCAL_ONLY=1
+    AGENTTEAMS_DASHBOARD_READY=1
+    AGENTTEAMS_PORT_GATEWAY=28080
+    AGENTTEAMS_PORT_CONSOLE=28001
+    AGENTTEAMS_PORT_ELEMENT_WEB=28088
+    AGENTTEAMS_PORT_DASHBOARD=23000
+    AGENTTEAMS_UNIFIED_ENTRY=1 print_install_summary
+    AGENTTEAMS_UNIFIED_ENTRY=0 print_install_summary
+  `], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.match(/^Host ports:.*$/gm), [
+    'Host ports: Gateway: 28080',
+    'Host ports: Gateway: 28080, Higress Console: 28001, Element Web: 28088, Dashboard: 23000',
+  ]);
+});
+
+test('data volume preparation is idempotent on Podman and preserves real errors', (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-data-volume-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  for (const scenario of ['existing', 'missing', 'race', 'failure']) {
+    const marker = path.join(directory, scenario);
+    const result = spawnSync('bash', ['-c', `set -e
+      ${previewFn('ensure_named_volume')}
+      ${previewFn('prepare_data_volume')}
+      error() { printf '%s\\n' "$*" >&2; }
+      AGENTTEAMS_DATA_DIR=agentteams-data
+      DOCKER_CMD=podman
+      STATE=missing
+      SCENARIO=${scenario}
+      [ "$SCENARIO" != existing ] || STATE=existing
+      podman() {
+        case "$2" in
+          inspect) [ "$STATE" = existing ] || [ -f "$MARKER" ] ;;
+          create)
+            touch "$MARKER.called"
+            printf 'create\\n' >&2
+            case "$SCENARIO" in
+              race) touch "$MARKER"; echo 'volume already exists'; return 125 ;;
+              failure) echo 'storage unavailable'; return 125 ;;
+              existing) exit 99 ;;
+              *) touch "$MARKER"; return 0 ;;
+            esac ;;
+          *) exit 98 ;;
+        esac
+      }
+      prepare_data_volume
+      printf '%s\\n' "\${DATA_MOUNT_ARGS[@]}"
+    `], { encoding: 'utf8', env: { ...process.env, MARKER: marker } });
+    if (scenario === 'failure') {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /storage unavailable/);
+    } else {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), '-v\nagentteams-data:/data');
+      assert.equal(fs.existsSync(`${marker}.called`), scenario !== 'existing');
+    }
+  }
+});
+
+test('pull output is visible before the pull completes and preserves a failure status', async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-pull-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const capture = path.join(directory, 'pull.log');
+  const proceed = path.join(directory, 'proceed');
+  const child = spawn('bash', ['-c', `
+    ${previewFn('pull_image_live')}
+    mock_docker() {
+      printf 'layer: Downloading 42%%\\n'
+      for ((i=0; i<100; i++)); do [ ! -f "$PROCEED" ] || break; sleep 0.05; done
+      printf 'manifest unknown\\n' >&2
+      return 24
+    }
+    DOCKER_CMD=mock_docker
+    pull_image_live "$CAPTURE" --platform linux/amd64 example.invalid/image:tag
+  `], { env: { ...process.env, CAPTURE: capture, PROCEED: proceed, AGENTTEAMS_PULL_TTY: '0' } });
+  let output = '';
+  let streamed = false;
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+    if (!streamed && output.includes('Downloading 42%') && !output.includes('manifest unknown')) {
+      streamed = true;
+      fs.writeFileSync(proceed, 'continue');
+    }
+  });
+  const status = await new Promise((resolve, reject) => { child.on('close', resolve); child.on('error', reject); });
+  assert.equal(status, 24);
+  assert.equal(streamed, true);
+  assert.match(fs.readFileSync(capture, 'utf8'), /manifest unknown/);
 });
 
 for (const language of ['zh', 'en']) {

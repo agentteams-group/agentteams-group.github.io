@@ -51,8 +51,13 @@ test('missing or modified installer blocks publication before uploading', (t) =>
   for (const name of installerFiles) {
     const directory = fixture(t);
     const file = path.join(directory, name);
-    fs.appendFileSync(file, '\n# unreviewed change\n');
-    assert.throws(() => createDeploymentPlan(directory), /Installer release checksum mismatch/);
+    if (name === 'install-preview.sh') {
+      fs.appendFileSync(file, '\nif\n');
+      assert.throws(() => createDeploymentPlan(directory), /Installer syntax check failed/);
+    } else {
+      fs.appendFileSync(file, '\n# unreviewed change\n');
+      assert.throws(() => createDeploymentPlan(directory), /Installer release checksum mismatch/);
+    }
     fs.unlinkSync(file);
     assert.throws(() => createDeploymentPlan(directory), /Missing required output:/);
   }

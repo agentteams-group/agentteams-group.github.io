@@ -9,7 +9,7 @@ const installerReleases = [
   ['agentteams-install', 'installer-release.json'],
   ['agentteams-dashboard', 'dashboard-installer-release.json'],
 ].map(([name, metadata]) => [name, JSON.parse(fs.readFileSync(new URL(`../${metadata}`, import.meta.url), 'utf8'))]);
-export const installerFiles = [...installerReleases.flatMap(([name]) => [`${name}.sh`, `${name}.LICENSE`]), 'agentteams-install.ps1', 'install.sh', 'install.ps1'];
+export const installerFiles = [...installerReleases.flatMap(([name]) => [`${name}.sh`, `${name}.LICENSE`]), 'agentteams-install.ps1', 'install.sh', 'install.ps1', 'install-preview.sh'];
 export const requiredFiles = [
   'index.html', 'quickstart/index.html', 'docs/index.html',
   'docs/architecture/index.html', 'community/index.html', '404.html',
@@ -48,6 +48,8 @@ export function validateBuild(directory) {
     const hash = createHash('sha256').update(fs.readFileSync(path.join(directory, file))).digest('hex');
     if (hash !== checksum) throw new Error(`Installer release checksum mismatch: ${file}`);
   }
+  const previewSyntax = spawnSync('bash', ['-n', path.join(directory, 'install-preview.sh')], { encoding: 'utf8' });
+  if (previewSyntax.status !== 0) throw new Error(`Installer syntax check failed: install-preview.sh: ${previewSyntax.stderr || previewSyntax.error}`);
   const pages = new Map();
   for (const file of files.filter((file) => file.endsWith('.html'))) {
     const { document } = parseHTML(fs.readFileSync(path.join(directory, file), 'utf8'));

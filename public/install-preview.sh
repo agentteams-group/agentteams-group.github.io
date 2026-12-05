@@ -219,6 +219,7 @@ AGENTTEAMS_MOUNT_SOCKET="${AGENTTEAMS_MOUNT_SOCKET:-1}"
 AGENTTEAMS_DOCKER_PROXY="${AGENTTEAMS_DOCKER_PROXY:-1}"
 STEP_RESULT=""  # Used by state machine to signal "back" navigation
 MODEL_CONNECTION_STATUS=unknown
+DASHBOARD_HELPER_IMAGE=docker.io/library/alpine:latest
 
 # ============================================================
 # Log all output to file
@@ -1635,6 +1636,16 @@ print_image_plan() {
     log "$(msg output.workers_on_demand)"
 }
 
+prepare_dashboard_helper_image() {
+    if ${DOCKER_CMD} image inspect "${DASHBOARD_HELPER_IMAGE}" >/dev/null 2>&1; then
+        log "$(msg output.image_cached "${DASHBOARD_HELPER_IMAGE}")"
+    elif pull_image_live "" "${DASHBOARD_HELPER_IMAGE}"; then
+        log "$(msg output.image_ready "${DASHBOARD_HELPER_IMAGE}")"
+    else
+        log "WARNING: Could not prepare Dashboard storage helper ${DASHBOARD_HELPER_IMAGE}."
+    fi
+}
+
 _check_version_images() {
     (
         # Keep candidate image names isolated until the entire set has passed.
@@ -1643,13 +1654,17 @@ _check_version_images() {
         resolve_image_tags
         local images=("${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
-            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}")
+            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}" "${DASHBOARD_HELPER_IMAGE}")
         fi
         print_image_plan "${images[@]}"
         for image in "${images[@]}"; do
             index=$((index+1))
             [ -n "${image}" ] || continue
             log "$(msg output.image_current "${index}" "${#images[@]}" "${image}")"
+            if [ "${image}" = "${DASHBOARD_HELPER_IMAGE}" ] && [ "${index}" = "${#images[@]}" ]; then
+                prepare_dashboard_helper_image
+                continue
+            fi
             # Preserve the previous remote Manager/Dashboard tag refresh, even
             # if a matching cached image exists (release tags can be hotfixed).
             refresh=1
@@ -3238,26 +3253,24 @@ detect_installed_workspace() {
     ${DOCKER_CMD} inspect "${1:-${CONTROLLER_CONTAINER}}" --format '{{range .Mounts}}{{if or (eq .Destination "/root/agentteams-fs/agents/manager") (eq .Destination "/root/manager-workspace")}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true
 }
 
-# Ensure the data storage target exists and build the docker mount args.
-# Named volumes (no '/' — docker volume names cannot contain it) are created
-# when missing; host paths are created as directories. A bind path is never
-# passed to `docker volume create`.
+ensure_named_volume() {
+    local volume="$1" create_error
+    if ${DOCKER_CMD} volume inspect "${volume}" >/dev/null 2>&1 ||
+       create_error=$(${DOCKER_CMD} volume create "${volume}" 2>&1) ||
+       ${DOCKER_CMD} volume inspect "${volume}" >/dev/null 2>&1; then
+        return 0
+    fi
+    error "Cannot prepare data volume ${volume}: ${create_error}"
+    return 1
+}
+
+# A bind path is created on the host and never passed to volume create.
 prepare_data_volume() {
-    local _vol="${AGENTTEAMS_DATA_DIR}" _create_error
+    local _vol="${AGENTTEAMS_DATA_DIR}"
     if [ "${_vol#/}" = "${_vol}" ]; then
-        if ! ${DOCKER_CMD} volume inspect "${_vol}" >/dev/null 2>&1; then
-            if ! _create_error=$(${DOCKER_CMD} volume create "${_vol}" 2>&1); then
-                # A concurrent creator (or a runtime with a stale lookup) can
-                # report 'already exists'. Only continue if the volume really
-                # exists; never swallow other storage failures.
-                if ! ${DOCKER_CMD} volume inspect "${_vol}" >/dev/null 2>&1; then
-                    error "Cannot prepare data volume ${_vol}: ${_create_error}"
-                    return 1
-                fi
-            fi
-        fi
+        ensure_named_volume "${_vol}" || return 1
     else
-        mkdir -p "${_vol}"
+        mkdir -p "${_vol}" || return 1
     fi
     DATA_MOUNT_ARGS=("-v" "${_vol}:/data")
 }
@@ -4300,7 +4313,7 @@ _start_dashboard() {
     # config.json and writes .session-secret / .setup-token under
     # /data/agentteams-dashboard — must match configFilePath() in
     # src/lib/backend-config.ts.
-    ${DOCKER_CMD} volume create ${DASHBOARD_VOLUME} >/dev/null 2>&1 || true
+    ensure_named_volume "${DASHBOARD_VOLUME}" || return 1
     local _vol_args=()
     _vol_args+=(-v "${DASHBOARD_VOLUME}:/data/agentteams-dashboard")
 
@@ -4453,7 +4466,7 @@ _start_dashboard() {
         # explicitly; do not rely on && chaining into a later chown.
         local _import_script="mkdir -p /dest || exit 1; if [ -d /legacy ]; then cp -a /legacy/. /dest/ || exit 1; fi; if [ -d /overlay ]; then cp -a /overlay/. /dest/ || exit 1; fi; chown -R ${_dash_ids} /dest || exit 1"
 
-        if ! ${DOCKER_CMD} run --rm "${_import_vols[@]}" alpine:latest sh -c "${_import_script}" >/dev/null 2>&1; then
+        if ! ${DOCKER_CMD} run --rm "${_import_vols[@]}" "${DASHBOARD_HELPER_IMAGE}" sh -c "${_import_script}" >/dev/null 2>&1; then
             log "WARNING: failed to import exported Dashboard configuration into ${DASHBOARD_VOLUME}; leaving the old container in place"
             ${DOCKER_CMD} start "${DASHBOARD_CONTAINER}" >/dev/null 2>&1 || true
             rm -rf "${_export_dir}" 2>/dev/null || true
@@ -4464,7 +4477,7 @@ _start_dashboard() {
         rm -rf "${_export_dir}" 2>/dev/null || true
     else
         # Brand-new volume: ensure the Dashboard image UID can write state.
-        if ! ${DOCKER_CMD} run --rm -v "${DASHBOARD_VOLUME}:/dest" alpine:latest sh -c "mkdir -p /dest && chown -R ${_dash_ids} /dest" >/dev/null 2>&1; then
+        if ! ${DOCKER_CMD} run --rm -v "${DASHBOARD_VOLUME}:/dest" "${DASHBOARD_HELPER_IMAGE}" sh -c "mkdir -p /dest && chown -R ${_dash_ids} /dest" >/dev/null 2>&1; then
             log "WARNING: could not chown ${DASHBOARD_VOLUME} to ${_dash_ids}; Dashboard may be unable to write config/session/setup state"
         fi
     fi
@@ -4771,28 +4784,33 @@ install_manager() {
         return 1
     }
 
-    # Embedded controller image (resolve versioned tag, fallback to latest)
-    if [ "${AGENTTEAMS_AUTO_VERSION:-0}" != 1 ]; then
-        local _planned_images=("${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")")
-        if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
-            _planned_images+=("${AGENTTEAMS_DASHBOARD_IMAGE}")
-        fi
-        print_image_plan "${_planned_images[@]}"
-    fi
-    resolve_embedded_image
-    if [ "${AGENTTEAMS_AUTO_VERSION:-0}" != 1 ] && [ "${AGENTTEAMS_USE_EMBEDDED}" = "1" ] && [ -n "${AGENTTEAMS_INSTALL_EMBEDDED_IMAGE:-}" ]; then
-        _pull_image "${EMBEDDED_IMAGE}" "install.image.embedded_exists" "install.image.pulling_embedded"
-    fi
-
-    # Manager image is always required (select based on runtime)
-    local _selected_manager_image
+    # Automatic version selection already prepared the image list above.
+    # Prepare explicitly selected versions here using the same progress output.
+    local _selected_manager_image _dashboard_image _image_count
     _selected_manager_image="$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")"
-    # Auto-version preflight already pulled and verified each required image.
     if [ "${AGENTTEAMS_AUTO_VERSION:-0}" != 1 ]; then
+        _dashboard_image="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}"
+        local _planned_images=("${EMBEDDED_IMAGE}" "${_selected_manager_image}")
+        if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
+            _planned_images+=("${_dashboard_image}" "${DASHBOARD_HELPER_IMAGE}")
+        fi
+        _image_count=${#_planned_images[@]}
+        print_image_plan "${_planned_images[@]}"
+        log "$(msg output.image_current 1 "${_image_count}" "${EMBEDDED_IMAGE}")"
+        resolve_embedded_image
+        if [ "${AGENTTEAMS_USE_EMBEDDED}" = "1" ] && [ -n "${AGENTTEAMS_INSTALL_EMBEDDED_IMAGE:-}" ]; then
+            _pull_image "${EMBEDDED_IMAGE}" "install.image.embedded_exists" "install.image.pulling_embedded"
+        fi
+        log "$(msg output.image_current 2 "${_image_count}" "${_selected_manager_image}")"
         _pull_image "${_selected_manager_image}" "install.image.exists" "install.image.pulling_manager"
-    fi
-    if [ "${AGENTTEAMS_AUTO_VERSION:-0}" != 1 ] && [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
-        _pull_image "${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}" "install.image.dashboard_exists" "install.image.pulling_dashboard"
+        if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
+            log "$(msg output.image_current 3 "${_image_count}" "${_dashboard_image}")"
+            _pull_image "${_dashboard_image}" "install.image.dashboard_exists" "install.image.pulling_dashboard"
+            log "$(msg output.image_current 4 "${_image_count}" "${DASHBOARD_HELPER_IMAGE}")"
+            prepare_dashboard_helper_image
+        fi
+    else
+        resolve_embedded_image
     fi
 
     check_unified_entry_images || exit 1
