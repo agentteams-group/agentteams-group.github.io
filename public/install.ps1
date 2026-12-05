@@ -359,6 +359,8 @@ $script:Messages = @{
     "output.update_manager_failed" = @{ zh = "Manager 镜像更新失败，请查看详细日志：{0}"; en = "Manager image update failed. Check the detailed log: {0}" }
     "output.next_model_other" = @{ zh = "请先检查模型配置，再开始对话。"; en = "Check your model settings before starting a conversation." }
     "output.runtime_missing" = @{ zh = "Docker 尚未就绪。请安装并打开 Docker Desktop，等待引擎启动。"; en = "Docker is not ready. Install Docker Desktop, open it, and wait until the engine is running." }
+    "output.runtime_server" = @{ zh = "Windows Server 需要可用的 Linux 容器引擎。请确认宿主机支持虚拟化，在当前 Windows 用户下安装 WSL 2 和 Podman CLI，然后重试。"; en = "Windows Server needs a Linux container engine. Verify host virtualization support and install WSL 2 and the Podman CLI for the current Windows user, then retry." }
+    "error.podman_machine" = @{ zh = "Podman Machine 无法启动。请检查上方的 Podman 错误和 wsl --status，完成所需的安装或重启后重试。"; en = "Podman Machine could not start. Check the Podman error above and wsl --status, complete any required installation or restart, then retry." }
     "output.runtime_setup" = @{ zh = "如果 Docker 提示安装 WSL 2 或重启，请完成后重新运行安装命令。"; en = "If Docker asks for WSL 2 or a restart, complete setup, then run this install command again." }
     "output.runtime_wait" = @{ zh = "最多等待 15 分钟，每 3 秒检查一次。按 Ctrl+C 取消。"; en = "Waiting up to 15 minutes; checking every 3 seconds. Press Ctrl+C to cancel." }
     "output.runtime_progress" = @{ zh = "等待 Docker/Podman 就绪（已等待 {0}s，最多 900s）..."; en = "Still waiting for Docker/Podman ({0}s / 900s). Start your container engine to continue." }
@@ -3943,38 +3945,71 @@ function Uninstall-AgentTeams {
 # Main Entry Point
 # ============================================================
 
+function Start-InstallerPodmanMachine {
+    # Respect explicit connections, including a remote service that happens to be offline.
+    if ($env:CONTAINER_HOST -or $env:CONTAINER_CONNECTION) { return }
+    $json = podman system connection list --format json 2>$null
+    if ($LASTEXITCODE -ne 0) { return }
+    $selected = $json | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.Default }
+    if ($selected -and -not $selected.IsMachine) { return }
+
+    $json = podman machine list --format json 2>$null
+    if ($LASTEXITCODE -ne 0) { return }
+    $machines = @($json | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.Name })
+    if (-not $machines -and -not $selected) {
+        podman machine init --now | Out-Host
+    } else {
+        $machine = $machines | Where-Object { $_.Name -eq $selected.Name -or "$($_.Name)-root" -eq $selected.Name }
+        if (@($machine).Count -ne 1 -or -not $machine -or $machine.Running -or $machine.Starting) { return }
+        podman machine start $machine.Name | Out-Host
+    }
+    if ($LASTEXITCODE -ne 0) { Write-Error (Get-Msg 'error.podman_machine') }
+}
+
 function Ensure-ContainerRuntime {
+    # A newly installed CLI may be missing from this PowerShell process's PATH.
+    $env:PATH = "$env:PATH;$env:ProgramFiles\Docker\Docker\resources\bin;$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:LOCALAPPDATA\Programs\Podman;$env:ProgramFiles\Podman"
     if (Test-DockerRunning) { return }
+    $dockerDesktop = @("$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe", "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $isServer = $env:OS -eq 'Windows_NT' -and (Get-ItemPropertyValue 'HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions' ProductType -ErrorAction SilentlyContinue) -in @('ServerNT','LanmanNT')
+    $podmanPrepared = $false
     if (Get-Command podman -ErrorAction SilentlyContinue) {
         & podman info *> $null
+        if ($LASTEXITCODE -ne 0 -and -not $dockerDesktop) {
+            Start-InstallerPodmanMachine
+            $podmanPrepared = $true
+            & podman info *> $null
+        }
         if ($LASTEXITCODE -eq 0) {
             Set-Alias -Name docker -Value podman -Scope Script
             return
         }
     }
-    if ($script:AGENTTEAMS_NON_INTERACTIVE) { Write-Error (Get-Msg 'error.docker_not_running') }
-    $dockerDesktop = @("$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe", "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $missing = if ($isServer) { 'output.runtime_server' } else { 'error.docker_not_running' }
+    if ($script:AGENTTEAMS_NON_INTERACTIVE) { Write-Error (Get-Msg $missing) }
     if ($dockerDesktop) { Start-Process $dockerDesktop }
-    elseif (Get-Command podman -ErrorAction SilentlyContinue) { Write-Log 'podman machine start' }
-    else {
-        $guide = 'https://docs.docker.com/desktop/setup/install/windows-install/'
-        Write-Log "Docker Desktop: $guide"
+    elseif (-not (Get-Command podman -ErrorAction SilentlyContinue)) {
+        $guide = if ($isServer) { 'https://podman.io/docs/installation' } else { 'https://docs.docker.com/desktop/setup/install/windows-install/' }
+        Write-Log $guide
         Start-Process $guide
     }
     if ($script:AGENTTEAMS_LANGUAGE -eq 'zh') { Write-Log '请安装并启动容器工具。此窗口会等待引擎就绪，然后自动继续（Ctrl+C 取消）。' }
     else { Write-Log 'Install and start your container tool. This window will continue when the engine is ready (Ctrl+C to cancel).' }
-    Write-Log (Get-Msg 'output.runtime_missing')
+    if ($isServer) { Write-Log (Get-Msg 'output.runtime_server') } else { Write-Log (Get-Msg 'output.runtime_missing') }
     Write-Log (Get-Msg 'output.runtime_setup')
     Write-Log (Get-Msg 'output.runtime_wait')
     $started = Get-Date
     $nextStatus = $started
     $deadline = $started.AddMinutes(15)
-    $env:PATH = "$env:PATH;$env:ProgramFiles\Docker\Docker\resources\bin;$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
     while ((Get-Date) -lt $deadline) {
-        # Newly installed desktop tools may not be on this shell's original PATH.
         if (Test-DockerRunning) { return }
         if (Get-Command podman -ErrorAction SilentlyContinue) {
             & podman info *> $null
+            if ($LASTEXITCODE -ne 0 -and -not $dockerDesktop -and -not $podmanPrepared) {
+                Start-InstallerPodmanMachine
+                $podmanPrepared = $true
+                & podman info *> $null
+            }
             if ($LASTEXITCODE -eq 0) { Set-Alias -Name docker -Value podman -Scope Script; return }
         }
         if ((Get-Date) -ge $nextStatus) {
@@ -3984,7 +4019,7 @@ function Ensure-ContainerRuntime {
         }
         Start-Sleep -Seconds 3
     }
-    Write-Error (Get-Msg 'error.docker_not_running')
+    Write-Error (Get-Msg $missing)
 }
 
 
