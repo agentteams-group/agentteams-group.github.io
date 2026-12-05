@@ -274,6 +274,49 @@ run_logged() {
 # On Linux a pseudo-terminal retains Docker/Podman's native layer progress bars
 # even though the installer tees output to its log. Without a tty or util-linux
 # script, stream the engine's plain-text layer/status output instead.
+# The profile travels with the matching embedded Controller. Load it on the
+# local engine host before replacing containers, including for a later Harness switch.
+prepare_codex_apparmor() {
+    CODEX_APPARMOR_READY=0
+    [ "${AGENTTEAMS_USE_EMBEDDED:-0}" = 1 ] || return 0
+    [ "$(uname -s)" = Linux ] || return 0
+    [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ] || return 0
+    local supported security
+    supported=$("${DOCKER_CMD}" image inspect --format '{{index .Config.Labels "io.agentteams.codex-apparmor"}}' "${EMBEDDED_IMAGE}") || return 1
+    [ "${supported}" = 1 ] || return 0
+    if [ "${DOCKER_CMD}" = podman ]; then
+        security=$(podman info --format '{{.Host.Security.AppArmorEnabled}}') || return 1
+        [ "${security}" = true ] || return 0
+    else
+        security=$("${DOCKER_CMD}" info --format '{{json .SecurityOptions}}') || return 1
+        case "${security}" in *name=apparmor*) ;; *) return 0 ;; esac
+    fi
+    install_codex_apparmor_profile || return 1
+    CODEX_APPARMOR_READY=1
+}
+
+install_codex_apparmor_profile() (
+    set -e
+    local tmp parser
+    local elevate=()
+    [ "$(id -u)" = 0 ] || elevate=(sudo)
+    parser=$(command -v apparmor_parser || true)
+    [ -n "${parser}" ] || parser=/sbin/apparmor_parser
+    tmp=$(mktemp -d) || exit 1
+    trap 'rm -rf -- "${tmp}"' EXIT
+    "${DOCKER_CMD}" run --rm --network none --entrypoint cat "${EMBEDDED_IMAGE}" \
+        /opt/agentteams/config/apparmor/agentteams-codex > "${tmp}/profile" || exit 1
+    [ -s "${tmp}/profile" ] || exit 1
+    "${elevate[@]}" "${parser}" -r -T "${tmp}/profile" || exit 1
+    local target=/etc/apparmor.d/agentteams-codex staged
+    staged=$("${elevate[@]}" mktemp /etc/apparmor.d/.agentteams-codex.XXXXXXXX) || exit 1
+    if ! "${elevate[@]}" install -m 0644 "${tmp}/profile" "${staged}" ||
+       ! "${elevate[@]}" mv -f "${staged}" "${target}"; then
+        "${elevate[@]}" rm -f -- "${staged}"
+        exit 1
+    fi
+)
+
 pull_image_live() {
     local capture="$1" status command_line
     shift
@@ -2625,7 +2668,10 @@ step_existing() {
         *' AGENTTEAMS_MANAGER_RUNTIME '*) ;;
         *)
             local installed_runtime
-            installed_runtime=$(${DOCKER_CMD} inspect "${MANAGER_CONTAINER}" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^AGENTTEAMS_MANAGER_RUNTIME=//p' | head -1)
+            installed_runtime=$(${DOCKER_CMD} inspect "${MANAGER_CONTAINER}" --format '{{with index .Config.Labels "agentteams.io/runtime"}}{{.}}{{end}}' 2>/dev/null || true)
+            if [ -z "${installed_runtime}" ]; then
+                installed_runtime=$(${DOCKER_CMD} inspect "${MANAGER_CONTAINER}" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^AGENTTEAMS_MANAGER_RUNTIME=//p' | head -1)
+            fi
             [ -z "${installed_runtime}" ] || AGENTTEAMS_MANAGER_RUNTIME="${installed_runtime}"
             ;;
     esac
@@ -4802,6 +4848,7 @@ install_manager() {
     fi
 
     check_unified_entry_images || exit 1
+    prepare_codex_apparmor || die "Could not prepare the Codex AppArmor profile on the container host."
 
     # Write .env file
     AGENTTEAMS_HIGRESS_WASM_PLUGIN_REGISTRY="${AGENTTEAMS_HIGRESS_WASM_PLUGIN_REGISTRY:-higress-registry.cn-hangzhou.cr.aliyuncs.com}"
@@ -5188,6 +5235,7 @@ CREDEOF
             -e "${_ctrl_env_prefix}LLM_API_KEY=${AGENTTEAMS_LLM_API_KEY}"
             -e "${_ctrl_env_prefix}DEFAULT_MODEL=${AGENTTEAMS_DEFAULT_MODEL}"
             -e "${_ctrl_env_prefix}MANAGER_GATEWAY_KEY=${AGENTTEAMS_MANAGER_GATEWAY_KEY}"
+            -e "${_ctrl_env_prefix}CODEX_APPARMOR=${CODEX_APPARMOR_READY:-0}"
             -e "${_ctrl_env_prefix}MANAGER_RUNTIME=${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}"
             -e "${_ctrl_env_prefix}MANAGER_IMAGE=${_selected_manager_image}"
             -e "${_ctrl_env_prefix}DEFAULT_WORKER_RUNTIME=${AGENTTEAMS_DEFAULT_WORKER_RUNTIME:-codex}"
