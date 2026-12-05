@@ -1868,6 +1868,13 @@ prompt_custom_model_params() {
 # Uses `openclaw gateway health` inside the container to confirm the gateway is running
 # ============================================================
 
+manager_uses_image() {
+    local expected running
+    expected=$("${DOCKER_CMD}" image inspect --format '{{.Id}}' "$1" 2>/dev/null) || return 1
+    running=$("${DOCKER_CMD}" inspect --format '{{.Image}}' "${MANAGER_CONTAINER}" 2>/dev/null) || return 1
+    [ -n "${expected}" ] && [ "${expected#sha256:}" = "${running#sha256:}" ]
+}
+
 wait_manager_ready() {
     local timeout="${AGENTTEAMS_READY_TIMEOUT:-300}"
     local elapsed=0
@@ -5432,7 +5439,7 @@ CREDEOF
         local _mgr_max=300
         while [ $_mgr_wait -lt $_mgr_max ]; do
             if ${DOCKER_CMD} ps --format '{{.Names}}' 2>/dev/null | grep -q "^${MANAGER_CONTAINER}$" &&
-                [ "$(${DOCKER_CMD} inspect --format '{{.Config.Image}}' "${MANAGER_CONTAINER}" 2>/dev/null)" = "${_selected_manager_image}" ]; then
+                manager_uses_image "${_selected_manager_image}"; then
                 log "$(msg output.manager_detected "${_mgr_wait}")"
                 break
             fi

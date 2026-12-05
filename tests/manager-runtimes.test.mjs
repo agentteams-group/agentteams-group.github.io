@@ -177,3 +177,23 @@ test('Bash fresh defaults do not replace a saved Worker runtime', () => {
     assert.ok(result.stdout.endsWith(`SELECTED=${saved}`), result.stdout);
   }
 });
+
+test('preview matches the running Manager by image ID across engines', () => {
+  for (const [expected, running, matches] of [
+    ['sha256:aaa', 'sha256:aaa', true], ['sha256:aaa', 'aaa', true],
+    ['sha256:bbb', 'sha256:aaa', false], ['', '', false],
+  ]) {
+    const result = bash(`
+      ${fn('manager_uses_image', preview)}
+      engine() {
+        case "$*" in
+          'image inspect --format {{.Id}} selected:tag') printf '%s' "$EXPECTED" ;;
+          'inspect --format {{.Image}} manager') printf '%s' "$RUNNING" ;;
+          *) exit 2 ;;
+        esac
+      }
+      DOCKER_CMD=engine MANAGER_CONTAINER=manager manager_uses_image selected:tag
+    `, { EXPECTED: expected, RUNNING: running });
+    assert.equal(result.status === 0, matches);
+  }
+});
