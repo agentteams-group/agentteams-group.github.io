@@ -1593,9 +1593,9 @@ validate_manager_runtime() {
 }
 
 # Return 1 only for a missing tag/platform; other failures must not downgrade.
-# Pulling here also caches the images that the installation will subsequently use.
+# Check published tags for hotfixes even when the local platform already matches.
 _check_install_image() {
-    local image="$1" platform="$2" refresh="${3:-0}" capture output local_platform
+    local image="$1" platform="$2" refresh=1 capture output local_platform
     case "${image}" in agentteams/*) refresh=0 ;; esac
     local_platform=$(${DOCKER_CMD} image inspect --format '{{.Os}}/{{.Architecture}}' "${image}" 2>/dev/null) || local_platform=""
     if [ "${local_platform}" = "${platform}" ] && [ "${refresh}" != 1 ]; then
@@ -1639,7 +1639,7 @@ _check_version_images() {
     (
         # Keep candidate image names isolated until the entire set has passed.
         AGENTTEAMS_VERSION="$1"
-        local platform="$2" image status index=0 refresh
+        local platform="$2" image status index=0
         resolve_image_tags
         local images=("${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
@@ -1650,11 +1650,7 @@ _check_version_images() {
             index=$((index+1))
             [ -n "${image}" ] || continue
             log "$(msg output.image_current "${index}" "${#images[@]}" "${image}")"
-            # Preserve the previous remote Manager/Dashboard tag refresh, even
-            # if a matching cached image exists (release tags can be hotfixed).
-            refresh=1
-            if [ "${index}" = 1 ] && [ -z "${AGENTTEAMS_INSTALL_EMBEDDED_IMAGE:-}" ]; then refresh=0; fi
-            if _check_install_image "${image}" "${platform}" "${refresh}"; then
+            if _check_install_image "${image}" "${platform}"; then
                 :
             else
                 status=$?

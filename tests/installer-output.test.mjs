@@ -128,13 +128,15 @@ test('quick start applies quiet defaults while preserving caller overrides', () 
   }
 });
 
-test('automatic image preparation lists images before pulls and shows each position', () => {
+test('automatic image preparation lists and refreshes all release images even when cached', () => {
   const result = spawnSync('bash', ['-c', `set -e
-    ${['msg', 'print_image_plan', '_check_version_images'].map(previewFn).join('\n')}
+    ${['msg', 'print_image_plan', '_check_install_image', '_check_version_images'].map(previewFn).join('\n')}
     log() { printf '%s\\n' "$*"; }
+    podman() { [ "$1 $2" = 'image inspect' ] && echo linux/amd64; }
+    DOCKER_CMD=podman
     resolve_image_tags() { EMBEDDED_IMAGE=controller:test; }
     manager_image_for_runtime() { echo manager:test; }
-    _check_install_image() { echo "pull $1"; }
+    pull_image_live() { [ "$2 $3" = '--platform linux/amd64' ] && echo "pull $4"; }
     AGENTTEAMS_LANGUAGE=en
     AGENTTEAMS_DASHBOARD_IMAGE=dashboard:test
     _check_version_images test linux/amd64
@@ -148,14 +150,19 @@ test('automatic image preparation lists images before pulls and shows each posit
     '  3. dashboard:test',
     'Worker images are downloaded on demand.',
     '[1/3] controller:test', 'pull controller:test',
+    'Image ready: controller:test',
     '[2/3] manager:test', 'pull manager:test',
+    'Image ready: manager:test',
     '[3/3] dashboard:test', 'pull dashboard:test',
+    'Image ready: dashboard:test',
     'Preparing installation images (2 total)',
     '  1. controller:test',
     '  2. manager:test',
     'Worker images are downloaded on demand.',
     '[1/2] controller:test', 'pull controller:test',
+    'Image ready: controller:test',
     '[2/2] manager:test', 'pull manager:test',
+    'Image ready: manager:test',
   ]);
 });
 
