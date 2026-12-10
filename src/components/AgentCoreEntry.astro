@@ -1,0 +1,138 @@
+---
+import { site } from '../lib/site';
+
+const comparison: { title: string; openSource: boolean; rows: { label: string; detail?: string }[] }[] = [
+  {
+    title: '共同能力',
+    openSource: true,
+    rows: [
+      { label: '资产管理' },
+      { label: '团队管理' },
+      { label: '任务看板' },
+      { label: '运行观测' },
+    ],
+  },
+  {
+    title: '企业级能力',
+    openSource: false,
+    rows: [
+      { label: '企业账号登录与通讯录同步', detail: '支持钉钉、飞书扫码登录与通讯录同步，以及 SAML 单点登录和 SCIM 用户同步。' },
+      { label: 'Agent 入站鉴权与 MCP 工具级授权' },
+      { label: 'Session 管理与自动弹性', detail: '支持多实例会话路由、单实例 Session 容量、空闲超时回收，以及按 Session 容量自动扩缩容。' },
+      { label: '云端托管与企业 VPC 接入' },
+      { label: '远程纳管 Agent（保留原运行环境）' },
+      { label: '高代码 Agent 自定义镜像托管' },
+      { label: '生产版本发布与 Endpoint 管理' },
+    ],
+  },
+];
+---
+
+<div class="commercial-entry" data-agentcore-entry>
+  <a class="nav-commercial" href={site.agentCore}><span>商业版</span> AgentCore <span aria-hidden="true">↗</span></a>
+  <div class="comparison-position" data-agentcore-comparison hidden>
+    <section class="comparison" aria-labelledby="agentcore-comparison-title">
+      <h2 id="agentcore-comparison-title">开源版与商业版能力对比</h2>
+      <p class="intro">AgentCore 是 AgentTeams 的商业化版本，提供企业账号接入、细粒度权限管控、Agent 云端托管与自动扩缩容等企业级能力。</p>
+      <div class="table-frame">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">功能</th>
+              <th scope="col">AgentTeams 开源版</th>
+              <th scope="col">AgentCore 商业版</th>
+            </tr>
+          </thead>
+          {comparison.map(({ title, openSource, rows }) => (
+            <tbody>
+              <tr class="comparison-group"><th scope="rowgroup" colspan="3">{title}</th></tr>
+              {rows.map(({ label, detail }) => (
+                <tr>
+                  <th scope="row">
+                    {detail ? <details><summary>{label}</summary><p>{detail}</p></details> : label}
+                  </th>
+                  <td class={openSource ? 'supported' : 'unsupported'}>
+                    <span aria-hidden="true">{openSource ? '✓' : '−'}</span> {openSource ? '支持' : '不支持'}
+                  </td>
+                  <td class:list={['supported', { 'commercial-support': !openSource }]}><span aria-hidden="true">✓</span> 支持</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <div class="comparison-footer">
+        <p>按产品内置能力对比</p>
+        <a class="button" href={site.agentCore}>了解 AgentCore <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  const entry = document.querySelector<HTMLElement>('[data-agentcore-entry]');
+  const panel = entry?.querySelector<HTMLElement>('[data-agentcore-comparison]');
+  const link = entry?.querySelector<HTMLAnchorElement>('.nav-commercial');
+  if (entry && panel && link) {
+    const positionPanel = () => {
+      if (panel.hidden) return;
+      const { left, bottom } = entry.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      panel.style.left = `${Math.max(12, Math.min(left, viewportWidth - 12 - panel.offsetWidth)) - left}px`;
+      panel.style.maxHeight = `${Math.max(0, window.innerHeight - bottom - 20)}px`;
+    };
+    const show = () => {
+      panel.hidden = false;
+      positionPanel();
+    };
+
+    entry.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse' && matchMedia('(hover: hover) and (pointer: fine)').matches) show();
+    });
+    entry.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse' && !entry.querySelector(':focus-visible')) panel.hidden = true;
+    });
+    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(); });
+    entry.addEventListener('focusout', (event) => {
+      if (event.relatedTarget instanceof Node && entry.contains(event.relatedTarget)) return;
+      if (!entry.matches(':hover')) panel.hidden = true;
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (event.target instanceof Node && !entry.contains(event.target)) panel.hidden = true;
+    });
+    document.addEventListener('keydown', (event) => {
+      if (panel.hidden || event.key !== 'Escape' || event.isComposing) return;
+      if (panel.contains(document.activeElement)) link.focus();
+      panel.hidden = true;
+    });
+    window.addEventListener('resize', positionPanel);
+  }
+</script>
+
+<style>
+  .commercial-entry { position: relative; }
+  .comparison-position { position: absolute; top: 100%; z-index: 5; width: min(40rem, calc(100vw - 24px)); padding-top: 8px; }
+  .comparison { max-height: inherit; overflow-y: auto; padding: 18px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: #fff; box-shadow: 0 12px 36px #101e2626; }
+  h2 { font-size: 20px; line-height: 1.4; }
+  .intro { margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .table-frame { margin-top: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 1.45; }
+  thead { background: #f5f8f7; }
+  thead th:first-child { width: 46%; }
+  th, td { padding: 6px 9px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  td { border-left: 1px solid var(--line); }
+  th[scope="row"] { font-weight: 500; }
+  tbody:last-child tr:last-child > * { border-bottom: 0; }
+  .comparison-group { background: var(--accent-soft); }
+  .supported { color: var(--accent); font-weight: 650; }
+  .unsupported { color: var(--muted); }
+  .commercial-support { background: #f4faf7; }
+  td span { margin-right: 3px; }
+  summary { cursor: pointer; }
+  summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  details p { margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.55; }
+  .comparison-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; }
+  .comparison-footer p { color: var(--muted); font-size: 12px; }
+  .comparison-footer .button { gap: 5px; padding: 6px 12px; font-size: 13px; }
+  :global(.hero-page .header) .comparison-footer .button:hover { color: #fff; }
+</style>

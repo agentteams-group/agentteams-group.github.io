@@ -1,5 +1,6 @@
 ---
 import { navigation, site } from '../lib/site';
+import AgentCoreEntry from '../components/AgentCoreEntry.astro';
 import '../styles/site.css';
 
 interface Props {
@@ -43,7 +44,7 @@ const hasHero = isHome || ['/docs/', '/community/'].includes(Astro.url.pathname)
         AgentTeams
       </a>
       <div class="header-resources">
-        <a class="nav-commercial" href={site.agentCore}><span>商业版</span> AgentCore <span aria-hidden="true">↗</span></a>
+        <AgentCoreEntry />
         <a class="nav-handbook" href={site.agentHandbook}>Agent Handbook <span aria-hidden="true">↗</span></a>
       </div>
       <nav class="nav" aria-label="主导航">
