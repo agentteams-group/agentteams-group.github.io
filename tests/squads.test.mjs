@@ -39,5 +39,11 @@ test('the debate template deploys a separate host and two sides without GitHub',
   for (const { name, path } of manifest.skills) {
     const skill = readFileSync(new URL(path, folder), 'utf8');
     assert.ok(skill.startsWith(`---\nname: ${name}\n`));
+    if (name === 'debate-squad-host') {
+      assert.match(skill, /由你独立完成.*赛后报告/);
+      assert.match(skill, /不把报告工作并入.*结辩/);
+    } else {
+      assert.match(skill, /不制作赛后报告/);
+    }
   }
 });

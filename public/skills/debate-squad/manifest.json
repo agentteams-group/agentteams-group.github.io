@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "form": {
     "title": "部署辩论赛小队",
     "description": "创建主持人、正方和反方三位 Codex Agent。部署后向主持人发送辩题，默认进行三轮交锋。",
