@@ -1,0 +1,56 @@
+{
+  "version": "1.0.0",
+  "form": {
+    "title": "部署辩论赛小队",
+    "description": "创建主持人、正方和反方三位 Codex Agent。部署后向主持人发送辩题，默认进行三轮交锋。",
+    "submitLabel": "一键部署",
+    "fields": [
+      {
+        "key": "name",
+        "label": "小队标识"
+      },
+      {
+        "key": "model",
+        "label": "统一模型（选填）"
+      }
+    ]
+  },
+  "team": {
+    "name": "debate-cup"
+  },
+  "agents": [
+    {
+      "role": "leader",
+      "runtime": "codex",
+      "title": "主持人"
+    },
+    {
+      "role": "pro",
+      "runtime": "codex",
+      "title": "正方辩手"
+    },
+    {
+      "role": "con",
+      "runtime": "codex",
+      "title": "反方辩手"
+    }
+  ],
+  "mcps": [],
+  "skills": [
+    {
+      "role": "leader",
+      "name": "debate-squad-host",
+      "path": "v1/debate-squad-host/SKILL.md"
+    },
+    {
+      "role": "pro",
+      "name": "debate-squad-pro",
+      "path": "v1/debate-squad-pro/SKILL.md"
+    },
+    {
+      "role": "con",
+      "name": "debate-squad-con",
+      "path": "v1/debate-squad-con/SKILL.md"
+    }
+  ]
+}

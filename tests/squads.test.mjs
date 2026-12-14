@@ -20,3 +20,24 @@ test('the squad catalog links unique local templates and matching skills', () =>
     }
   }
 });
+
+test('the debate template deploys a separate host and two sides without GitHub', () => {
+  const base = new URL('../public/skills/', import.meta.url);
+  const { squads } = JSON.parse(readFileSync(new URL('squads.json', base), 'utf8'));
+  assert.deepEqual(squads.filter(id => id === 'development-squad' || id === 'debate-squad'),
+    ['development-squad', 'debate-squad']);
+
+  const folder = new URL('debate-squad/', base);
+  const manifest = JSON.parse(readFileSync(new URL('manifest.json', folder), 'utf8'));
+  assert.equal(manifest.form.title, '部署辩论赛小队');
+  assert.equal(manifest.team.name, 'debate-cup');
+  assert.deepEqual(manifest.form.fields.map(field => field.key), ['name', 'model']);
+  assert.deepEqual(manifest.agents.map(({ role, runtime }) => [role, runtime]),
+    [['leader', 'codex'], ['pro', 'codex'], ['con', 'codex']]);
+  assert.deepEqual(manifest.mcps, []);
+
+  for (const { name, path } of manifest.skills) {
+    const skill = readFileSync(new URL(path, folder), 'utf8');
+    assert.ok(skill.startsWith(`---\nname: ${name}\n`));
+  }
+});
