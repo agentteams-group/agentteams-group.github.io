@@ -54,10 +54,10 @@ test('explicit version overrides remain explicit and do not change the website d
   assert.equal(result.stdout, 'v1.2.4:0\n');
 });
 
-test('Bash pipe accepts a version option and retains the pin when going back', (t) => {
+function checkVersionOption(t, installer) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentteams-version-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const harness = source.replace(
+  const harness = installer.replace(
     'AGENTTEAMS_COMMAND="${1:-manager}"\ncheck_container_runtime',
     `check_container_runtime() { :; }
     install_manager() {
@@ -90,6 +90,15 @@ test('Bash pipe accepts a version option and retains the pin when going back', (
     assert.match(result.stderr, /-v requires a version/);
     assert.doesNotMatch(result.stdout, /^INSTALL:/m);
   }
+}
+
+test('Bash pipe accepts a version option and retains the pin when going back', (t) => {
+  checkVersionOption(t, source);
+});
+
+test('Preview Bash pipe accepts a version option and retains the pin when going back', (t) => {
+  const preview = fs.readFileSync(new URL('../public/install-preview.sh', import.meta.url), 'utf8');
+  checkVersionOption(t, preview);
 });
 
 test('missing pinned embedded image stops instead of pulling latest', () => {
