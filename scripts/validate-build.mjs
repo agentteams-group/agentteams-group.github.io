@@ -13,7 +13,7 @@ export const installerFiles = [...installerReleases.flatMap(([name]) => [`${name
 export const requiredFiles = [
   'index.html', 'quickstart/index.html', 'docs/index.html',
   'docs/architecture/index.html', 'community/index.html', '404.html',
-  'favicon.svg', 'robots.txt', 'sitemap-index.xml',
+  'favicon.svg', 'logo.svg', 'agentcore-logo.svg', 'robots.txt', 'sitemap-index.xml',
   ...installerFiles,
 ];
 const origin = 'https://agentteams.cloud';
