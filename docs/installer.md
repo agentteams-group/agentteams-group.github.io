@@ -8,6 +8,14 @@
 curl -fsSL https://agentteams.cloud/install.sh | bash
 ```
 
+在 Bash 或 zsh 终端中，可以用 `-v <版本号>` 指定安装版本。
+
+```bash
+bash <(curl -fsSL https://agentteams.cloud/install.sh) -v 1.2.9
+```
+
+`-v` 优先于 `AGENTTEAMS_VERSION`。目标版本的镜像不可用时，安装会报错。
+
 在交互式终端中执行。官网脚本先完整解析，再将安装向导的输入连接到 `/dev/tty`，
 因此管道中的脚本内容不会被当成向导答案；无需在当前目录保存脚本。可直接在浏览器中打开脚本地址审阅。
 
