@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { checkRelease, prepareCoreInstaller, sha256 } from '../scripts/update-installer.mjs';
 
@@ -50,6 +52,44 @@ test('explicit version overrides remain explicit and do not change the website d
   `, { AGENTTEAMS_VERSION: 'v1.2.4' });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'v1.2.4:0\n');
+});
+
+test('Bash pipe accepts a version option and retains the pin when going back', (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentteams-version-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const harness = source.replace(
+    'AGENTTEAMS_COMMAND="${1:-manager}"\ncheck_container_runtime',
+    `check_container_runtime() { :; }
+    install_manager() {
+      clear_step_vars step_version
+      step_version
+      printf 'INSTALL:%s:%s:%s\\n' "$AGENTTEAMS_VERSION" "$AGENTTEAMS_AUTO_VERSION" "$AGENTTEAMS_QUICKSTART"
+      printf 'IMAGE:%s\\n' "$EMBEDDED_IMAGE"
+    }`,
+  );
+  const run = (args) => spawnSync('bash', ['-s', '--', ...args], {
+    input: harness, cwd: directory, encoding: 'utf8', timeout: 5000,
+    env: {
+      PATH: '/usr/bin:/bin', HOME: directory, AGENTTEAMS_NON_INTERACTIVE: '1',
+      AGENTTEAMS_REGISTRY: 'registry.example', AGENTTEAMS_VERSION: 'v1.2.7',
+    },
+  });
+  for (const { args, quickstart } of [
+    { args: ['-v', '1.2.8'], quickstart: 1 },
+    { args: ['--manual', '-v', 'v1.2.8'], quickstart: 0 },
+    { args: ['-v', '1.2.8', '--manual', 'manager'], quickstart: 0 },
+  ]) {
+    const result = run(args);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.match(result.stdout, new RegExp(`^INSTALL:v1\\.2\\.8:0:${quickstart}$`, 'm'));
+    assert.match(result.stdout, /^IMAGE:registry\.example\/agentteams\/agentteams-embedded:v1\.2\.8$/m);
+  }
+  for (const args of [['-v'], ['-v', '--manual'], ['-v', '1.2']]) {
+    const result = run(args);
+    assert.equal(result.status, 1, result.stderr || result.stdout);
+    assert.match(result.stderr, /-v requires a version/);
+    assert.doesNotMatch(result.stdout, /^INSTALL:/m);
+  }
 });
 
 test('missing pinned embedded image stops instead of pulling latest', () => {

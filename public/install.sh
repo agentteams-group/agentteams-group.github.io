@@ -8,6 +8,7 @@
 #
 # Usage:
 #   ./agentteams-install.sh                  # Start locally and open Dashboard
+#   ./agentteams-install.sh -v 1.2.9         # Select an AgentTeams release
 #   ./agentteams-install.sh --manual         # Customize installation interactively
 #   ./agentteams-install.sh manager          # Same as above (explicit)
 #   ./agentteams-install.sh reinstall        # Erase existing installation (typed confirmation)
@@ -91,6 +92,24 @@ set -e
 # Remember caller overrides before installer defaults are applied.
 _INSTALL_ENV_KEYS=" $(env | sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' | tr '\n' ' ') "
 
+INSTALL_VERSION_OVERRIDE=""
+AGENTTEAMS_QUICKSTART="${AGENTTEAMS_QUICKSTART:-1}"
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -v)
+            shift
+            INSTALL_VERSION_OVERRIDE="${1:-}"
+            if ! [[ "${INSTALL_VERSION_OVERRIDE}" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9][a-zA-Z0-9_.-]*|\.beta\.[0-9]+)?$ ]]; then
+                echo "Error: -v requires a version such as 1.2.9." >&2
+                return 1
+            fi
+            ;;
+        --manual) AGENTTEAMS_QUICKSTART=0 ;;
+        *) break ;;
+    esac
+    shift
+done
+
 # Resolve one instance's names before inspecting or changing Docker resources.
 resolve_resource_names() {
     local prefix="${AGENTTEAMS_RESOURCE_PREFIX:-agentteams-}" saved_prefix=""
@@ -121,7 +140,7 @@ resolve_resource_names() {
     export AGENTTEAMS_RESOURCE_PREFIX MANAGER_CONTAINER
 }
 resolve_resource_names
-AGENTTEAMS_VERSION="${AGENTTEAMS_VERSION:-}"
+AGENTTEAMS_VERSION="${INSTALL_VERSION_OVERRIDE:-${AGENTTEAMS_VERSION:-}}"
 AGENTTEAMS_KNOWN_STABLE_VERSION="v1.2.9"   # fallback if GitHub API is unreachable
 AGENTTEAMS_FALLBACK_VERSION="${AGENTTEAMS_KNOWN_STABLE_VERSION}"
 AGENTTEAMS_AUTO_VERSION=0
@@ -210,11 +229,6 @@ _controller_storage_prefix() {
     fi
 }
 AGENTTEAMS_NON_INTERACTIVE="${AGENTTEAMS_NON_INTERACTIVE:-0}"
-AGENTTEAMS_QUICKSTART="${AGENTTEAMS_QUICKSTART:-1}"
-if [ "${1:-}" = "--manual" ]; then
-    AGENTTEAMS_QUICKSTART=0
-    shift
-fi
 AGENTTEAMS_MOUNT_SOCKET="${AGENTTEAMS_MOUNT_SOCKET:-1}"
 AGENTTEAMS_DOCKER_PROXY="${AGENTTEAMS_DOCKER_PROXY:-1}"
 STEP_RESULT=""  # Used by state machine to signal "back" navigation
@@ -2416,7 +2430,7 @@ clear_step_vars() {
     local step_fn="$1"
     case "${step_fn}" in
         step_mode)   unset AGENTTEAMS_QUICKSTART ;;
-        step_version) unset AGENTTEAMS_VERSION; AGENTTEAMS_AUTO_VERSION=0 ;;
+        step_version) AGENTTEAMS_VERSION="${INSTALL_VERSION_OVERRIDE:-}"; AGENTTEAMS_AUTO_VERSION=0 ;;
         step_existing) unset AGENTTEAMS_UPGRADE UPGRADE_EXISTING_WORKERS ;;
         step_llm)
             unset AGENTTEAMS_LLM_PROVIDER AGENTTEAMS_DEFAULT_MODEL AGENTTEAMS_OPENAI_BASE_URL
@@ -2508,7 +2522,7 @@ step_version() {
         AGENTTEAMS_VERSION="${AGENTTEAMS_KNOWN_STABLE_VERSION}"
         AGENTTEAMS_AUTO_VERSION=1
     fi
-    # Skip if version already provided via env var
+    # Skip if a version was already selected.
     if [ -n "${AGENTTEAMS_VERSION}" ]; then
         [ "${AGENTTEAMS_VERSION}" = "latest" ] && _refresh_known_stable_version
         resolve_image_tags
@@ -6007,10 +6021,11 @@ case "${1:-}" in
         uninstall_agentteams
         ;;
     *)
-        echo "Usage: $0 [manager|reinstall|worker [options]|dashboard|uninstall]"
+        echo "Usage: $0 [-v <version>] [--manual] [manager|reinstall|worker [options]|dashboard|uninstall]"
         echo ""
         echo "Commands:"
         echo "  manager              Start locally and open Dashboard (default)"
+        echo "  -v <version>         Install the specified AgentTeams release (e.g. -v 1.2.9)"
         echo "  --manual             Customize installation interactively"
         echo "  reinstall            Erase an existing installation (requires typed confirmation)"
         echo "  worker               Worker installation (requires --name and connection params)"
