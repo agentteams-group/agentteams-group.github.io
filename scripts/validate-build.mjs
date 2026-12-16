@@ -12,7 +12,7 @@ const installerReleases = [
 export const installerFiles = [...installerReleases.flatMap(([name]) => [`${name}.sh`, `${name}.LICENSE`]), 'agentteams-install.ps1', 'install.sh', 'install.ps1', 'install-preview.sh'];
 export const requiredFiles = [
   'index.html', 'quickstart/index.html', 'docs/index.html',
-  'docs/architecture/index.html', 'community/index.html', '404.html',
+  'docs/architecture/index.html', 'docs/network/index.html', 'community/index.html', '404.html',
   'favicon.svg', 'logo.svg', 'agentcore-logo.svg', 'robots.txt', 'sitemap-index.xml',
   ...installerFiles,
 ];
