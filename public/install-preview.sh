@@ -82,6 +82,7 @@
 #   AGENTTEAMS_DASHBOARD_VERSION      Dashboard version (default: v1.4.4, independent of AgentTeams version)
 #   AGENTTEAMS_PORT_DASHBOARD         Dashboard host port (default: 13000)
 #   AGENTTEAMS_UNIFIED_ENTRY          Single entry (0/1); Core 1.2.8+ fresh installs default 1, upgrades keep the saved choice
+#   AGENTTEAMS_PORT_HTTPS             Optional HTTPS port for the unified entry, configure the certificate in Dashboard
 #   AGENTTEAMS_ENTRY_EXTERNAL_URL     Public URL for the unified entry (optional)
 #   AGENTTEAMS_DASHBOARD_IMAGE        Override dashboard image (default: <registry>/agentteams/agentteams-dashboard:<DASHBOARD_VERSION>)
 #   AGENTTEAMS_AI_GATEWAY_ADMIN_URL   Higress Console URL for shared auth (auto-detected)
@@ -2031,6 +2032,7 @@ load_current_params_from_env() {
         [ -z "${AGENTTEAMS_PORT_DASHBOARD:+x}" ] && AGENTTEAMS_PORT_DASHBOARD="$(grep '^AGENTTEAMS_PORT_DASHBOARD=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_DASHBOARD_IMAGE:+x}" ] && AGENTTEAMS_DASHBOARD_IMAGE="$(grep '^AGENTTEAMS_DASHBOARD_IMAGE=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_UNIFIED_ENTRY:+x}" ] && AGENTTEAMS_UNIFIED_ENTRY="$(grep '^AGENTTEAMS_UNIFIED_ENTRY=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
+        [ -z "${AGENTTEAMS_PORT_HTTPS+x}" ] && AGENTTEAMS_PORT_HTTPS="$(grep '^AGENTTEAMS_PORT_HTTPS=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_ENTRY_EXTERNAL_URL:+x}" ] && AGENTTEAMS_ENTRY_EXTERNAL_URL="$(grep '^AGENTTEAMS_ENTRY_EXTERNAL_URL=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${DASHBOARD_SESSION_SECRET:+x}" ] && DASHBOARD_SESSION_SECRET="$(grep '^DASHBOARD_SESSION_SECRET=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_AI_GATEWAY_ADMIN_URL:+x}" ] && AGENTTEAMS_AI_GATEWAY_ADMIN_URL="$(grep '^AGENTTEAMS_AI_GATEWAY_ADMIN_URL=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
@@ -4019,6 +4021,13 @@ configure_unified_entry_version() {
     local default="${supported}"
     [ "${AGENTTEAMS_UPGRADE:-0}" != "1" ] || default=0
     AGENTTEAMS_UNIFIED_ENTRY="${AGENTTEAMS_UNIFIED_ENTRY:-${default}}"
+    if [ -n "${AGENTTEAMS_PORT_HTTPS:-}" ]; then
+        if [ "${AGENTTEAMS_UNIFIED_ENTRY}" != 1 ] || ! [[ "$AGENTTEAMS_PORT_HTTPS" =~ ^[1-9][0-9]{0,4}$ ]] ||
+            [ "$AGENTTEAMS_PORT_HTTPS" -gt 65535 ] || [ "$AGENTTEAMS_PORT_HTTPS" = "${AGENTTEAMS_PORT_GATEWAY:-18080}" ]; then
+            echo "AGENTTEAMS_PORT_HTTPS requires a distinct port (1-65535) and unified entry." >&2
+            exit 1
+        fi
+    fi
     if [ "${AGENTTEAMS_UNIFIED_ENTRY}" = "1" ] && [ "${supported}" != "1" ]; then
         error 'Unified entry requires AgentTeams 1.2.8 or later. Existing services have not been stopped.'
         return 1
@@ -4890,6 +4899,7 @@ AGENTTEAMS_LANGUAGE=${AGENTTEAMS_LANGUAGE}
 AGENTTEAMS_RESOURCE_PREFIX=${AGENTTEAMS_RESOURCE_PREFIX}
 AGENTTEAMS_UNIFIED_ENTRY=${AGENTTEAMS_UNIFIED_ENTRY:-0}
 AGENTTEAMS_ENTRY_EXTERNAL_URL=${AGENTTEAMS_ENTRY_EXTERNAL_URL:-}
+AGENTTEAMS_PORT_HTTPS=${AGENTTEAMS_PORT_HTTPS:-}
 
 # LLM
 AGENTTEAMS_LLM_PROVIDER=${AGENTTEAMS_LLM_PROVIDER}
@@ -5289,6 +5299,7 @@ CREDEOF
         if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ] && [ "${_ctrl_env_prefix}" = "AGENTTEAMS_" ]; then
             _ctrl_env_args+=(
                 -e "${_ctrl_env_prefix}UNIFIED_ENTRY_ENABLED=true"
+                -e "AGENTTEAMS_PORT_HTTPS=${AGENTTEAMS_PORT_HTTPS:-}"
                 -e "${_ctrl_env_prefix}ENTRY_INTERNAL_URL=http://127.0.0.1:${AGENTTEAMS_PORT_GATEWAY}"
                 -e "${_ctrl_env_prefix}ENTRY_EXTERNAL_URL=${AGENTTEAMS_ENTRY_EXTERNAL_URL:-}"
                 -e "${_ctrl_env_prefix}DASHBOARD_URL=${AGENTTEAMS_DASHBOARD_URL:-}"
@@ -5401,6 +5412,9 @@ CREDEOF
         fi
 
         local _entry_port_args=(-p "${_port_prefix}${AGENTTEAMS_PORT_GATEWAY}:8080")
+        if [ -n "${AGENTTEAMS_PORT_HTTPS:-}" ]; then
+            _entry_port_args+=(-p "${_port_prefix}${AGENTTEAMS_PORT_HTTPS}:19443")
+        fi
         if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" != "1" ]; then
             _entry_port_args+=(-p "${_port_prefix}${AGENTTEAMS_PORT_CONSOLE}:8001" -p "${_port_prefix}${AGENTTEAMS_PORT_ELEMENT_WEB:-18088}:8088")
         fi
