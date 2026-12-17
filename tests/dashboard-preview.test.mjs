@@ -28,3 +28,23 @@ test('Dashboard-only preview checks the installed Controller image before starti
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), 'started');
 });
+
+test('Preview upgrades the previous Dashboard default but keeps explicit pins and custom images', () => {
+  const upgrade = source.match(/^prepare_upgrade_dashboard\(\) \{\n[\s\S]*?^\}/m)[0];
+  const repo = 'test/agentteams/agentteams-dashboard';
+  for (const [image, keys, expected] of [
+    [repo + ':v1.4.4', '', repo + ':v1.4.5'],
+    [repo + ':v1.4.4-unified', '', repo + ':v1.4.5'],
+    [repo + ':v1.4.4', ' AGENTTEAMS_DASHBOARD_VERSION ', repo + ':v1.4.4'],
+    ['custom/dashboard:pinned', '', 'custom/dashboard:pinned'],
+  ]) {
+    const result = spawnSync('bash', ['-c', `${upgrade}
+      prepare_upgrade_dashboard && printf '%s' "$AGENTTEAMS_DASHBOARD_IMAGE"
+    `], { encoding: 'utf8', env: {
+      AGENTTEAMS_REGISTRY: 'test', AGENTTEAMS_DASHBOARD_VERSION: 'v1.4.4',
+      AGENTTEAMS_DASHBOARD_IMAGE: image, _INSTALL_ENV_KEYS: keys,
+    } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, expected);
+  }
+});
