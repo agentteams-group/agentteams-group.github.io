@@ -6029,6 +6029,9 @@ case "${1:-}" in
         AGENTTEAMS_UPGRADE=1
         configure_unified_entry_version || exit 1
         prepare_unified_entry
+        if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ]; then
+            EMBEDDED_IMAGE=$("${DOCKER_CMD}" inspect --format '{{.Image}}' "${CONTROLLER_CONTAINER}") || exit 1
+        fi
         check_unified_entry_images || exit 1
         _start_dashboard
         ;;
