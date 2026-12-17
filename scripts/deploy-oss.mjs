@@ -2,6 +2,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { installerFiles, validateBuild } from './validate-build.mjs';
 
+const downloadTypes = new Map([
+  ['.apk', 'application/vnd.android.package-archive'],
+  ['.dmg', 'application/x-apple-diskimage'],
+  ['.ipa', 'application/octet-stream'],
+]);
+
 export function createDeploymentPlan(directory) {
   return validateBuild(directory)
     .sort((a, b) => {
@@ -21,10 +27,12 @@ export async function uploadWebsite(client, plan, log = console.log) {
   // Finish every asset before exposing pages that reference it; homepage goes last.
   // Keep older assets so already-open pages and retained builds remain usable.
   for (const item of plan) {
+    const downloadType = item.key.startsWith('downloads/') && downloadTypes.get(path.extname(item.key));
     await client.put(item.key, item.file, {
       ...(item.key.endsWith('.html') ? { mime: 'text/html; charset=utf-8' } : {}),
       ...(installerFiles.includes(item.key) ? { mime: 'text/plain; charset=utf-8' } : {}),
-      headers: { 'Cache-Control': item.cacheControl },
+      ...(downloadType ? { mime: downloadType } : {}),
+      headers: { 'Cache-Control': item.cacheControl, ...(downloadType ? { 'Content-Disposition': 'attachment' } : {}) },
     });
     log(`Uploaded ${item.key}`);
   }
