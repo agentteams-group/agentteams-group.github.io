@@ -1,5 +1,5 @@
 #!/bin/bash
-# AgentTeams website installer preview: v1.2.9 (installation UX)
+# AgentTeams website installer preview: v1.3.0 (installation UX)
 # Maintained in: https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install-preview.sh
 # Originally imported from: https://github.com/agentscope-ai/AgentTeams/blob/d9d39d8ec7caf1f98bfd6c801bf43dd477aa1208/install/agentteams-install.sh
 # Modified: support interactive pipe installs and Podman platform checks; pin the default release and stop on missing versioned embedded images.
@@ -79,7 +79,7 @@
 #   AGENTTEAMS_PORT_MANAGER_CONSOLE  Host port for Manager console (default: 18888)
 #   AGENTTEAMS_WORKER_IDLE_TIMEOUT  Worker idle timeout in minutes (default: 720, i.e. 12 hours)
 #   AGENTTEAMS_DASHBOARD              Install agentteams-dashboard management UI (default: 1)
-#   AGENTTEAMS_DASHBOARD_VERSION      Dashboard version (default: v1.4.4, independent of AgentTeams version)
+#   AGENTTEAMS_DASHBOARD_VERSION      Dashboard version (default: v1.4.5, independent of AgentTeams version)
 #   AGENTTEAMS_PORT_DASHBOARD         Dashboard host port (default: 13000)
 #   AGENTTEAMS_UNIFIED_ENTRY          Single entry (0/1); Core 1.2.8+ fresh installs default 1, upgrades keep the saved choice
 #   AGENTTEAMS_PORT_HTTPS             Optional HTTPS port for the unified entry, configure the certificate in Dashboard
@@ -142,7 +142,7 @@ resolve_resource_names() {
 }
 resolve_resource_names
 AGENTTEAMS_VERSION="${INSTALL_VERSION_OVERRIDE:-${AGENTTEAMS_VERSION:-}}"
-AGENTTEAMS_KNOWN_STABLE_VERSION="v1.2.9"   # fallback if GitHub API is unreachable
+AGENTTEAMS_KNOWN_STABLE_VERSION="v1.3.0"   # fallback if GitHub API is unreachable
 AGENTTEAMS_FALLBACK_VERSION="${AGENTTEAMS_KNOWN_STABLE_VERSION}"
 AGENTTEAMS_AUTO_VERSION=0
 if [ -z "${AGENTTEAMS_VERSION}" ]; then
@@ -1701,7 +1701,7 @@ _check_version_images() {
         resolve_image_tags
         local images=("${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
-            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}")
+            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}}")
         fi
         print_image_plan "${images[@]}"
         for image in "${images[@]}"; do
@@ -2587,9 +2587,9 @@ prepare_upgrade_dashboard() {
     # Recognize versions shipped as installer defaults. Custom images/tags and
     # caller-specified versions remain pinned, including newer release tags.
     case "${old_version}" in
-        ''|v1.2.4|v1.3.1|v1.4.0|v1.4.1|v1.4.2|v1.4.3)
+        ''|v1.2.4|v1.3.1|v1.4.0|v1.4.1|v1.4.2|v1.4.3|v1.4.4)
             if [ -z "${old_image}" ] || [ "${old_image}" = "${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${old_version}" ] || [ "${old_image}" = "${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${old_version}-unified" ]; then
-                AGENTTEAMS_DASHBOARD_VERSION=v1.4.4
+                AGENTTEAMS_DASHBOARD_VERSION=v1.4.5
                 AGENTTEAMS_DASHBOARD_IMAGE="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}"
             fi
             ;;
@@ -3388,7 +3388,7 @@ step_workspace() {
 
 step_dashboard() {
     AGENTTEAMS_DASHBOARD="${AGENTTEAMS_DASHBOARD:-1}"
-    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
     AGENTTEAMS_PORT_DASHBOARD="${AGENTTEAMS_PORT_DASHBOARD:-13000}"
     AGENTTEAMS_HIGRESS_ADAPTER_MODE="${AGENTTEAMS_HIGRESS_ADAPTER_MODE:-direct}"
     AGENTTEAMS_AI_GATEWAY_URL="${AGENTTEAMS_AI_GATEWAY_URL:-}"
@@ -4036,7 +4036,7 @@ configure_unified_entry_version() {
 
 # The installer owns these backends; both new installs and upgrades use the same names.
 prepare_unified_entry() {
-    local root_image="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+    local root_image="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
     case "${AGENTTEAMS_DASHBOARD_IMAGE:-}" in
         ""|"${root_image}"|"${root_image}-unified")
             AGENTTEAMS_DASHBOARD_IMAGE="${root_image}"
@@ -4076,7 +4076,12 @@ check_unified_entry_images() {
     [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ] || return 0
     [ "${AGENTTEAMS_USE_EMBEDDED:-0}" = "1" ] || { error 'Unified entry requires the embedded Controller.'; return 1; }
     local supported
-    supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "${EMBEDDED_IMAGE}")
+    if [ -n "${1:-}" ]; then
+        # A running Controller can outlive its locally cached image.
+        supported=$(${DOCKER_CMD} container inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "$1")
+    else
+        supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "${EMBEDDED_IMAGE}")
+    fi
     [ "${supported}" = "1" ] || { error 'This Controller image does not support unified entry. Existing services have not been stopped.'; return 1; }
     if [ "${AGENTTEAMS_DASHBOARD:-0}" = "1" ]; then
         supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.dashboard-base-path"}}' "${AGENTTEAMS_DASHBOARD_IMAGE}")
@@ -4118,6 +4123,10 @@ run_dashboard_volume_command() {
     shift 2
     image=$(${DOCKER_CMD} container inspect --format '{{.Image}}' "${controller}") || return 1
     [ -n "${image}" ] || return 1
+    if ! ${DOCKER_CMD} image inspect "${image}" >/dev/null 2>&1; then
+        # The old image may have been pruned. Use the local Dashboard being installed.
+        image=$(${DOCKER_CMD} image inspect --format '{{.Id}}' "${AGENTTEAMS_DASHBOARD_IMAGE}") || return 1
+    fi
     ${DOCKER_CMD} run --rm --pull=never --user 0:0 --entrypoint /bin/sh "$@" "${image}" -c "${command}"
 }
 
@@ -4145,7 +4154,7 @@ _start_dashboard() {
     fi
 
     AGENTTEAMS_PORT_DASHBOARD="${AGENTTEAMS_PORT_DASHBOARD:-13000}"
-    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
     prepare_unified_entry
     AGENTTEAMS_DASHBOARD_IMAGE="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}}"
 
@@ -4855,7 +4864,7 @@ install_manager() {
     local _selected_manager_image _dashboard_image _image_count
     _selected_manager_image="$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")"
     if [ "${AGENTTEAMS_AUTO_VERSION:-0}" != 1 ]; then
-        _dashboard_image="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}"
+        _dashboard_image="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}}"
         local _planned_images=("${EMBEDDED_IMAGE}" "${_selected_manager_image}")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
             _planned_images+=("${_dashboard_image}")
@@ -5020,7 +5029,7 @@ AGENTTEAMS_HOST_SHARE_DIR=${AGENTTEAMS_HOST_SHARE_DIR:-}
 
 # agentteams-dashboard (management UI)
 AGENTTEAMS_DASHBOARD=${AGENTTEAMS_DASHBOARD:-1}
-AGENTTEAMS_DASHBOARD_VERSION=${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}
+AGENTTEAMS_DASHBOARD_VERSION=${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}
 AGENTTEAMS_PORT_DASHBOARD=${AGENTTEAMS_PORT_DASHBOARD:-13000}
 AGENTTEAMS_DASHBOARD_IMAGE=${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}}
 DASHBOARD_SESSION_SECRET=${DASHBOARD_SESSION_SECRET:-}
@@ -6022,14 +6031,14 @@ case "${1:-}" in
         check_container_runtime
         load_current_params_from_env
         AGENTTEAMS_DASHBOARD="${AGENTTEAMS_DASHBOARD:-1}"
-        AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+        AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
         AGENTTEAMS_PORT_DASHBOARD="${AGENTTEAMS_PORT_DASHBOARD:-13000}"
         AGENTTEAMS_DASHBOARD_IMAGE="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}}"
         AGENTTEAMS_USE_EMBEDDED=1
         AGENTTEAMS_UPGRADE=1
         configure_unified_entry_version || exit 1
         prepare_unified_entry
-        check_unified_entry_images || exit 1
+        check_unified_entry_images "${CONTROLLER_CONTAINER}" || exit 1
         _start_dashboard
         ;;
     uninstall)

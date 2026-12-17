@@ -166,7 +166,7 @@ test('automatic image preparation lists and refreshes all release images even wh
   ]);
 });
 
-test('Dashboard volume maintenance runs the local Controller image without pulling', () => {
+for (const available of [true, false]) test(`Dashboard volume maintenance stays offline with Controller image available=${available}`, () => {
   const result = spawnSync('bash', ['-c', `set -e
     ${previewFn('run_dashboard_volume_command')}
     podman() {
@@ -175,11 +175,19 @@ test('Dashboard volume maintenance runs the local Controller image without pulli
           [ "$*" = 'container inspect --format {{.Image}} smoke-controller' ] || return 1
           echo sha256:controller
           ;;
+        image)
+          case "\${!#}" in
+            sha256:controller) ${available} ;;
+            dash) echo sha256:dashboard ;;
+            *) return 1 ;;
+          esac
+          ;;
         run) printf '%s\\n' "$@" ;;
         *) return 1 ;;
       esac
     }
     DOCKER_CMD=podman
+    AGENTTEAMS_DASHBOARD_IMAGE=dash
     run_dashboard_volume_command smoke-controller 'cp -a /legacy/. /dest/ && chown -R 1001:1001 /dest' \
       -v smoke-dashboard-data:/dest -v '/tmp/export with spaces:/legacy:ro'
   `], { encoding: 'utf8' });
@@ -187,7 +195,7 @@ test('Dashboard volume maintenance runs the local Controller image without pulli
   assert.deepEqual(result.stdout.trim().split('\n'), [
     'run', '--rm', '--pull=never', '--user', '0:0', '--entrypoint', '/bin/sh',
     '-v', 'smoke-dashboard-data:/dest', '-v', '/tmp/export with spaces:/legacy:ro',
-    'sha256:controller', '-c', 'cp -a /legacy/. /dest/ && chown -R 1001:1001 /dest',
+    available ? 'sha256:controller' : 'sha256:dashboard', '-c', 'cp -a /legacy/. /dest/ && chown -R 1001:1001 /dest',
   ]);
 });
 
