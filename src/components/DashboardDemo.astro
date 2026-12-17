@@ -2,14 +2,14 @@
 import { isEnglish } from '../lib/site';
 const english = isEnglish(Astro.url.pathname);
 const slides = [
-  { name: english ? 'Overview' : '工作区首页', slug: 'overview-two-lines', description: english ? 'Task progress, teams and workspace resources' : '查看任务进展、协作团队和工作区资产。' },
-  { name: english ? 'Assistant' : '助手协作', slug: 'assistant', description: english ? 'A sample conversation and task updates' : '虚构校园内测的对话和任务进度。' },
+  { name: english ? 'Overview' : '工作区首页', slug: 'workspace-home', description: english ? 'Ask the assistant, review daily recommendations and browse workspace resources' : '向助手发起对话，查看今日推荐和工作区资产。' },
   { name: english ? 'Task board' : '任务看板', slug: 'tasks', description: english ? 'Tasks grouped by status' : '按状态查看待办、派发、验收和需要关注的任务。' },
-  { name: english ? 'Members and teams' : '成员与团队', slug: 'teams', description: english ? 'Team responsibilities and members' : '查看团队分工、成员、负责人和 Agent。' },
-  { name: english ? 'Skills' : '技能库', slug: 'skills', description: english ? 'Reusable skills for your team' : '查看团队可复用的技能。' },
+  { name: english ? 'Task topology' : '任务拓扑图', slug: 'task-topology', description: english ? 'Task dependencies, parallel work and details of the selected step' : '查看子任务的依赖关系、并行进度和所选节点的执行详情。' },
+  { name: english ? 'Team collaboration' : '团队协作', slug: 'ios-collaboration', description: english ? 'Team chat, subagent results and task dependencies on iOS' : '在 iOS 上查看团队群聊、子智能体结果与任务拓扑。' },
+  { name: english ? 'Execution details' : '执行详情', slug: 'ios-execution', description: english ? 'Subagent assignments, tool calls and context usage' : '查看子智能体分工、工具调用详情和上下文用量。' },
 ];
 ---
-<figure class="product-preview" aria-label={english ? 'Dashboard preview' : 'AgentTeams Dashboard 产品演示'} data-dashboard-demo>
+<figure class="product-preview" aria-label={english ? 'AgentTeams Dashboard and iOS preview' : 'AgentTeams Dashboard 与 iOS 产品演示'} data-dashboard-demo>
   {slides.map(({ name, slug, description }, index) => {
     const image = `/images/dashboard-tour/${slug}-hd.webp`;
     return (
