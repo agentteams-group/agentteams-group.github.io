@@ -16,8 +16,7 @@ test('Dashboard-only preview checks the installed Controller image before starti
     error(){ echo "$*" >&2; }
     engine(){
       case "$1:$2:\${!#}" in
-        inspect:--format:r3-controller) echo sha256:installed ;;
-        image:inspect:sha256:installed) echo 1 ;;
+        container:inspect:r3-controller) [[ "$4" == *io.agentteams.unified-entry* ]] && echo 1 ;;
         image:inspect:dash) echo /dashboard ;;
         *) return 1 ;;
       esac

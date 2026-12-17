@@ -4076,7 +4076,12 @@ check_unified_entry_images() {
     [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ] || return 0
     [ "${AGENTTEAMS_USE_EMBEDDED:-0}" = "1" ] || { error 'Unified entry requires the embedded Controller.'; return 1; }
     local supported
-    supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "${EMBEDDED_IMAGE}")
+    if [ -n "${1:-}" ]; then
+        # A running Controller can outlive its locally cached image.
+        supported=$(${DOCKER_CMD} container inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "$1")
+    else
+        supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "${EMBEDDED_IMAGE}")
+    fi
     [ "${supported}" = "1" ] || { error 'This Controller image does not support unified entry. Existing services have not been stopped.'; return 1; }
     if [ "${AGENTTEAMS_DASHBOARD:-0}" = "1" ]; then
         supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.dashboard-base-path"}}' "${AGENTTEAMS_DASHBOARD_IMAGE}")
@@ -6029,10 +6034,7 @@ case "${1:-}" in
         AGENTTEAMS_UPGRADE=1
         configure_unified_entry_version || exit 1
         prepare_unified_entry
-        if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ]; then
-            EMBEDDED_IMAGE=$("${DOCKER_CMD}" inspect --format '{{.Image}}' "${CONTROLLER_CONTAINER}") || exit 1
-        fi
-        check_unified_entry_images || exit 1
+        check_unified_entry_images "${CONTROLLER_CONTAINER}" || exit 1
         _start_dashboard
         ;;
     uninstall)
