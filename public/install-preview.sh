@@ -4123,6 +4123,10 @@ run_dashboard_volume_command() {
     shift 2
     image=$(${DOCKER_CMD} container inspect --format '{{.Image}}' "${controller}") || return 1
     [ -n "${image}" ] || return 1
+    if ! ${DOCKER_CMD} image inspect "${image}" >/dev/null 2>&1; then
+        # The old image may have been pruned. Use the local Dashboard being installed.
+        image=$(${DOCKER_CMD} image inspect --format '{{.Id}}' "${AGENTTEAMS_DASHBOARD_IMAGE}") || return 1
+    fi
     ${DOCKER_CMD} run --rm --pull=never --user 0:0 --entrypoint /bin/sh "$@" "${image}" -c "${command}"
 }
 
