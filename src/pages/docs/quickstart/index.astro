@@ -1,0 +1,61 @@
+---
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import InstallCommand from '../../../components/InstallCommand.astro';
+import { site } from '../../../lib/site';
+
+const headings = [
+  { slug: 'route', text: '一键部署辩论小队' },
+  { slug: 'prepare', text: '准备环境' },
+  { slug: 'install', text: '运行安装命令' },
+  { slug: 'dashboard', text: '登录 Dashboard' },
+  { slug: 'verify', text: '验证安装结果' },
+];
+---
+<DocsLayout headings={headings} description="辩论小队模板可一次创建主持人和正反两位辩手，并为各成员分配技能。本教程介绍如何部署小队、发起辩论，以及在任务看板中查看发言和评议。">
+  <p>辩论小队模板可一次创建主持人和正反两位辩手，并为各成员分配技能。本教程介绍如何部署小队、发起辩论，以及在任务看板中查看发言和评议。</p>
+  <h2 id="route">一键部署辩论小队</h2>
+  <p>以下步骤适用于已配置可用模型、支持小队模板的 AgentTeams 1.3.0 工作区。请使用管理员账号登录 Dashboard。</p>
+  <ol>
+    <li>打开「助手」里的 Manager 私聊，点击「部署小队」→「部署辩论赛小队」。</li>
+    <li>保留默认标识 <code>debate-cup</code>，统一模型可以留空。点击「一键部署」，等 Manager 提示小队就绪。</li>
+    <li>在「我的团队」打开小队工作群，从提及列表选中主持人，发送下面这句话。</li>
+  </ol>
+  <blockquote><p>请开一场辩论，辩题是「AI 时代，年轻人还需要从基础工作做起吗？」</p></blockquote>
+  <p>正反双方默认交锋三轮。打开「工作台 → 任务看板」，点进这场辩论，就能<a href="/docs/quickstart/task/">回看六次发言和主持人结论</a>。</p>
+  <p>已有小队可直接从第 3 步开始。部署入口缺失或成员未就绪时，请参阅<a href="/docs/quickstart/team/">小队角色与排错</a>。</p>
+  <blockquote><p>下方的本地安装流程默认使用 {site.installVersion}。辩论模板需要支持 Codex 的 1.3.0 环境及配套 Dashboard。请先核对<a href="/docs/reference/versions/">版本</a>。</p></blockquote>
+  <h2 id="prepare">准备环境</h2>
+  <ul>
+    <li>准备至少 2 核 CPU、4 GB 可用内存。计划同时运行多个 Agent 时，建议从 4 核、8 GB 起步。</li>
+    <li>启动 Docker 或兼容的 Podman 环境。使用 Windows 时先确认已切换到 <a href="/docs/deploy/windows/">Linux 容器</a>。</li>
+    <li>准备模型名称、服务地址和 API Key。默认安装可以先启动服务，登录后再接入模型。</li>
+  </ul>
+  <p>在准备运行安装器的终端检查容器引擎。下例使用 Docker。使用 Podman 时，把命令中的 <code>docker</code> 换成 <code>podman</code>。</p>
+  <pre><code>docker info{"\n"}docker ps -a</code></pre>
+  <p>第一条命令要能读到服务端信息。第二条用来确认这台机器上是否已经有 AgentTeams 实例。发现旧容器，即使它已停止，也请先核对数据目录和用途。</p>
+  <h2 id="install">运行安装命令</h2>
+  <p>根据操作系统选择一条命令。官网安装器默认使用 <strong>{site.installVersion}</strong>。已有实例请先看<a href="/docs/operations/upgrade/">升级说明</a>。</p>
+  <InstallCommand />
+  <h3>等待期间要留意什么</h3>
+  <ol>
+    <li><strong>选择配置。</strong>第一次体验可以沿用默认选项。如果向导要求选择服务商，使用你已有访问权限的服务。密钥只填在凭据输入处。</li>
+    <li><strong>拉取镜像。</strong>首次下载可能较久。若某个镜像失败，记录完整镜像名和最先出现的错误。重复运行前先用 <code>docker ps -a</code> 查看已经启动了哪些服务。</li>
+    <li><strong>保存入口。</strong>记录终端给出的 Dashboard 地址、管理员账号和配置文件位置。密码放入密码管理器。不要把带凭据的终端截图贴到群里。</li>
+  </ol>
+  <p>需要逐项选择模型或运行时，请参考 <a href="/docs/deploy/local/">macOS / Linux 部署</a>或 <a href="/docs/deploy/windows/">Windows 部署</a>。也可以先审阅 <a href="/install.sh">Bash</a> 和 <a href="/install.ps1">PowerShell</a> 脚本。</p>
+  <h2 id="dashboard">登录 Dashboard</h2>
+  <p>等终端打印登录信息。浏览器没有自动打开时，访问输出中的 Dashboard 地址，默认是 <code>http://127.0.0.1:13000</code>。使用安装器给出的管理员账号和密码登录，妥善保存凭据。</p>
+  <p>登录后打开「助手」，找到 Manager 的会话。如果已有实例只提供 Element Web（默认 <code>http://127.0.0.1:18088</code>），可按<a href="/docs/deploy/dashboard/">独立部署指南</a>补装 Dashboard。</p>
+  <h2 id="verify">验证安装结果</h2>
+  <p>进入 Manager 私聊，发送「你好，请简单介绍一下你能做什么。」</p>
+  <table>
+    <thead><tr><th>你看到的现象</th><th>下一步</th></tr></thead>
+    <tbody>
+      <tr><td>浏览器无法打开页面</td><td>核对终端中的实际端口。远程安装时，电脑上的 127.0.0.1 只指向自己。参阅<a href="/docs/deploy/network/#lan">局域网连接</a>。</td></tr>
+      <tr><td>登录成功，提示配置模型</td><td>服务已经可以访问，继续<a href="/docs/quickstart/model/">接入模型</a>。</td></tr>
+      <tr><td>新消息发不出，或内容刷新后消失</td><td>在<a href="/docs/guide/settings/connection/">连接设置</a>检查 Matrix，再确认使用的是目标工作区。</td></tr>
+      <tr><td>消息保留了，助手迟迟不回复</td><td>检查 Manager 状态、所选模型和错误提示。详见<a href="/docs/faq/tasks/">助手无响应</a>。</td></tr>
+      <tr><td>助手正常回复</td><td>对话已经跑通，可以直接<a href="/docs/quickstart/agent/">部署辩论小队</a>。</td></tr>
+    </tbody>
+  </table>
+</DocsLayout>

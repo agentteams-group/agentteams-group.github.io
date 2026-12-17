@@ -1,0 +1,25 @@
+---
+import { legacyDocs } from '../lib/legacy-docs.mjs';
+
+export function getStaticPaths() {
+  return Object.entries(legacyDocs).map(([source, target]) => ({
+    params: { legacy: source.slice(1, -1) },
+    props: { target },
+  }));
+}
+const { target } = Astro.props;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>AgentTeams 文档已迁移</title>
+    <meta name="description" content="前往 AgentTeams 文档中心阅读本篇指南。" />
+    <link rel="canonical" href={new URL(target, Astro.site)} />
+    <script is:inline define:vars={{ target }}>
+      location.replace(target + location.search + location.hash);
+    </script>
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+  </head>
+  <body><main><a href={target}>打开新版文档</a></main></body>
+</html>

@@ -1,24 +1,26 @@
 ---
+import { isEnglish } from '../lib/site';
+const english = isEnglish(Astro.url.pathname);
 const slides = [
-  { name: '工作区首页', slug: 'overview-two-lines', description: '查看任务进展、协作团队和工作区资产。' },
-  { name: '助手协作', slug: 'assistant', description: '虚构校园内测的对话和任务进度。' },
-  { name: '任务看板', slug: 'tasks', description: '按状态查看待办、派发、验收和需要关注的任务。' },
-  { name: '成员与团队', slug: 'teams', description: '查看团队分工、成员、负责人和 Agent。' },
-  { name: '技能库', slug: 'skills', description: '查看团队可复用的技能。' },
+  { name: english ? 'Overview' : '工作区首页', slug: 'overview-two-lines', description: english ? 'Task progress, teams and workspace resources' : '查看任务进展、协作团队和工作区资产。' },
+  { name: english ? 'Assistant' : '助手协作', slug: 'assistant', description: english ? 'A sample conversation and task updates' : '虚构校园内测的对话和任务进度。' },
+  { name: english ? 'Task board' : '任务看板', slug: 'tasks', description: english ? 'Tasks grouped by status' : '按状态查看待办、派发、验收和需要关注的任务。' },
+  { name: english ? 'Members and teams' : '成员与团队', slug: 'teams', description: english ? 'Team responsibilities and members' : '查看团队分工、成员、负责人和 Agent。' },
+  { name: english ? 'Skills' : '技能库', slug: 'skills', description: english ? 'Reusable skills for your team' : '查看团队可复用的技能。' },
 ];
 ---
-<figure class="product-preview" aria-label="AgentTeams Dashboard 产品演示" data-dashboard-demo>
+<figure class="product-preview" aria-label={english ? 'Dashboard preview' : 'AgentTeams Dashboard 产品演示'} data-dashboard-demo>
   {slides.map(({ name, slug, description }, index) => {
     const image = `/images/dashboard-tour/${slug}-hd.webp`;
     return (
       <div class="demo-slide" data-demo-slide hidden={index !== 0}>
-        <a class="preview-image" href={image} target="_blank" rel="noopener" aria-label={`查看${name}高清截图（新窗口）`}>
-          <img src={image} width="1208" height="844" alt={`${name}。${description}`} decoding="async" fetchpriority={index === 0 ? 'high' : 'low'} />
+        <a class="preview-image" href={image} target="_blank" rel="noopener" aria-label={english ? `Open ${name} in a new window` : `查看${name}高清截图（新窗口）`}>
+          <img src={image} width="1208" height="844" alt={`${name}${english ? ". " : "。"}${description}`} decoding="async" fetchpriority={index === 0 ? 'high' : 'low'} />
         </a>
       </div>
     );
   })}
-  <div class="demo-pages" role="group" aria-label="选择产品界面" hidden>
+  <div class="demo-pages" role="group" aria-label={english ? 'Select a screen' : '选择产品界面'} hidden>
     {slides.map(({ name }, index) => (
       <button type="button" data-demo-page={index} aria-label={name} aria-current={index === 0 ? 'true' : undefined}></button>
     ))}

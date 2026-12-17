@@ -1,5 +1,5 @@
 ---
-import { navigation, site } from '../lib/site';
+import { isEnglish, site } from '../lib/site';
 import AgentCoreEntry from '../components/AgentCoreEntry.astro';
 import '../styles/site.css';
 
@@ -7,28 +7,39 @@ interface Props {
   title: string;
   description?: string;
   noindex?: boolean;
+  alternate?: string;
 }
 
 const { title, description = site.description, noindex = false } = Astro.props;
 // Astro emits its special error page as 404.html even with directory-format URLs.
 const canonicalPath = Astro.url.pathname === '/404/' ? '/404.html' : Astro.url.pathname;
 const canonical = new URL(canonicalPath, Astro.site);
-const isHome = Astro.url.pathname === '/';
-const hasHero = isHome || ['/docs/', '/community/'].includes(Astro.url.pathname);
+const english = isEnglish(canonicalPath);
+const home = english ? '/en/' : '/';
+const docs = english ? '/docs/en/' : '/docs/';
+const isHome = canonicalPath === home;
+const isDocs = /^\/(docs|examples)\//.test(canonicalPath);
+const darkHeader = isHome || isDocs || canonicalPath.endsWith('/community/');
+const alternate = Astro.props.alternate ?? (noindex ? undefined :
+  english ? canonicalPath.slice(3) : '/en' + canonicalPath);
 ---
 <!doctype html>
-<html lang="zh-CN">
+<html lang={english ? 'en' : 'zh-CN'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content={hasHero ? '#101e26' : '#fbfcfc'} />
+    <meta name="theme-color" content={darkHeader ? '#101e26' : '#fbfcfc'} />
     <meta name="generator" content={Astro.generator} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
+    {alternate && <>
+      <link rel="alternate" hreflang={english ? 'en' : 'zh-CN'} href={canonical} />
+      <link rel="alternate" hreflang={english ? 'zh-CN' : 'en'} href={new URL(alternate, Astro.site)} />
+    </>}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=agentteams" />
     <meta property="og:type" content="website" />
-    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale" content={english ? 'en_US' : 'zh_CN'} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={`${site.name} · ${title}`} />
     <meta property="og:description" content={description} />
@@ -36,31 +47,37 @@ const hasHero = isHome || ['/docs/', '/community/'].includes(Astro.url.pathname)
     <meta name="twitter:card" content="summary" />
     <title>{site.name} · {title}</title>
   </head>
-  <body class:list={{ 'home-page': isHome, 'hero-page': hasHero }}>
-    <a class="skip-link" href="#main">跳转到正文</a>
+  <body class:list={{ 'home-page': isHome, 'hero-page': darkHeader, 'docs-page': isDocs }}>
+    <a class="skip-link" href="#main">{english ? 'Skip to content' : '跳转到正文'}</a>
     <div class="header-shell"><header class="header wrap">
-      <a class="wordmark" href="/" aria-label="AgentTeams 首页">
+      <a class="wordmark" href={home} aria-label={english ? 'AgentTeams home' : 'AgentTeams 首页'}>
         <img class="brand-mark" src="/logo.svg" width="111" height="96" alt="" />
         AgentTeams
       </a>
       <div class="header-resources">
-        <AgentCoreEntry />
+        {english ? <a class="nav-commercial" href={site.agentCore}>AgentCore ↗</a> : <AgentCoreEntry />}
         <a class="nav-handbook" href={site.agentHandbook}>Agent Handbook <span aria-hidden="true">↗</span></a>
       </div>
-      <nav class="nav" aria-label="主导航">
-        {navigation.map(({ href, label }) => (
-          <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
-        ))}
+      <nav class="nav" aria-label={english ? 'Main navigation' : '主导航'}>
+        <a href={docs} aria-current={isDocs ? 'page' : undefined}>{english ? 'Docs' : '文档'}</a>
         <a class="nav-github" href={site.repository}>GitHub <span aria-hidden="true">↗</span></a>
+        {alternate && <div class="site-language" role="group" aria-label={english ? 'Language' : '语言'}>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" /><ellipse cx="12" cy="12" rx="4.3" ry="9.5" /><path d="M2.5 12h19" />
+          </svg>
+          <a lang="zh-CN" href={english ? alternate : canonicalPath} aria-current={!english ? 'true' : undefined}>中文</a>
+          <span aria-hidden="true">/</span>
+          <a lang="en" href={english ? canonicalPath : alternate} aria-current={english ? 'true' : undefined}>English</a>
+        </div>}
       </nav>
     </header></div>
     <main id="main"><slot /></main>
     <footer class="footer wrap">
-      <div><a class="footer-brand" href="/" aria-label="AgentTeams 首页"><img class="brand-mark" src="/logo.svg" width="111" height="96" alt="" />AgentTeams</a><p>让每个 Agent 各展所长，让协作始终可见。</p></div>
-      <nav aria-label="页脚导航">
-        <a href="/quickstart/">快速开始</a>
-        <a href={site.repository}>项目源码 ↗</a>
-        <a href={site.websiteRepository}>改进本站 ↗</a>
+      <div><a class="footer-brand" href={home} aria-label={english ? 'AgentTeams home' : 'AgentTeams 首页'}><img class="brand-mark" src="/logo.svg" width="111" height="96" alt="" />AgentTeams</a><p>{english ? 'See how your agents work together.' : '让每个 Agent 各展所长，让协作始终可见。'}</p></div>
+      <nav aria-label={english ? 'Footer' : '页脚导航'}>
+        <a href={english ? '/docs/en/quickstart/' : '/docs/quickstart/'}>{english ? 'Quickstart' : '快速开始'}</a>
+        <a href={site.repository}>{english ? 'Source code' : '项目源码'} ↗</a>
+        <a href={site.websiteRepository}>{english ? 'Edit this site' : '改进本站'} ↗</a>
       </nav>
     </footer>
   </body>

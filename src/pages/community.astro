@@ -1,13 +1,16 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
-import { site } from '../lib/site';
+import { site, isEnglish } from '../lib/site';
+
+const english = isEnglish(Astro.url.pathname);
+const t = (zh: string, en: string) => english ? en : zh;
 ---
-<SiteLayout title="加入社区" description="参与 AgentTeams 开源社区：反馈问题、贡献代码、改进文档，分享多 Agent 协作实践。">
-  <div class="hero-band page-hero"><section class="wrap page-intro"><p class="eyebrow"><span class="signal"></span>一起建设 AgentTeams</p><h1>好的协作，<br /><span>从一次交流开始。</span></h1><p class="lead">分享你的使用场景，把问题和经验带回来，一起改进这支开源团队。</p></section></div>
-  <section class="wrap community-list" aria-label="参与方式">
-    <a href={`${site.repository}/issues`}><span>01</span><div><h2>反馈问题与建议</h2><p>描述使用环境、复现步骤和预期行为，帮助社区定位问题。</p></div><b aria-hidden="true">↗</b></a>
-    <a href={`${site.repository}/pulls`}><span>02</span><div><h2>参与代码贡献</h2><p>从一个修复或小改进开始，通过 Pull Request 与维护者协作。</p></div><b aria-hidden="true">↗</b></a>
-    <a href={site.docs}><span>03</span><div><h2>改进文档与实践</h2><p>补充部署经验、完善操作指南，让下一位使用者更顺利。</p></div><b aria-hidden="true">↗</b></a>
-    <a href={`${site.repository}/releases`}><span>04</span><div><h2>关注版本更新</h2><p>通过 GitHub Releases 阅读发布说明，了解每个版本的变化。</p></div><b aria-hidden="true">↗</b></a>
+<SiteLayout title={t("加入社区", "Community")} description={t("参与 AgentTeams 开源社区，反馈问题、贡献代码、改进文档。", "Report issues, contribute code and improve the AgentTeams documentation.")}>
+  <div class="hero-band page-hero"><section class="wrap page-intro"><p class="eyebrow"><span class="signal"></span>{t("一起建设 AgentTeams", "Build AgentTeams with us")}</p><h1>{t("好的协作，", "Good collaboration")}<br /><span>{t("从一次交流开始。", "starts with a conversation.")}</span></h1><p class="lead">{t("分享你的使用场景，把问题和经验带回来，一起改进这支开源团队。", "Share how you use AgentTeams and help improve the project.")}</p></section></div>
+  <section class="wrap community-list" aria-label={t("参与方式", "Get involved")}>
+    <a href={`${site.repository}/issues`}><span>01</span><div><h2>{t("反馈问题与建议", "Report an issue")}</h2><p>{t("描述使用环境、复现步骤和预期行为，帮助社区定位问题。", "Describe your environment, the steps to reproduce the problem and the behavior you expected.")}</p></div><b aria-hidden="true">↗</b></a>
+    <a href={`${site.repository}/pulls`}><span>02</span><div><h2>{t("参与代码贡献", "Contribute code")}</h2><p>{t("从一个修复或小改进开始，通过 Pull Request 与维护者协作。", "Start with a small fix and work with maintainers through a pull request.")}</p></div><b aria-hidden="true">↗</b></a>
+    <a href={english ? site.repository + '/tree/main/docs' : site.docs}><span>03</span><div><h2>{t("改进文档与实践", "Improve the docs")}</h2><p>{t("补充部署经验、完善操作指南，让下一位使用者更顺利。", "Share deployment notes and practical guidance to help the next user.")}</p></div><b aria-hidden="true">↗</b></a>
+    <a href={`${site.repository}/releases`}><span>04</span><div><h2>{t("关注版本更新", "Follow releases")}</h2><p>{t("通过 GitHub Releases 阅读发布说明，了解每个版本的变化。", "Read the release notes on GitHub to learn what changed.")}</p></div><b aria-hidden="true">↗</b></a>
   </section>
 </SiteLayout>

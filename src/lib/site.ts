@@ -16,10 +16,6 @@ export const site = {
   dashboardInstallCommand: 'curl -fsSL https://agentteams.cloud/agentteams-dashboard.sh | bash',
 };
 
-export const navigation = [
-  { href: '/', label: '首页' },
-  { href: '/#how-it-works', label: '产品' },
-  { href: '/#dashboard', label: 'Dashboard' },
-  { href: '/docs/', label: '文档' },
-  { href: '/community/', label: '社区' },
-];
+export function isEnglish(path: string) {
+  return path.startsWith('/docs/en/') || path.startsWith('/en/');
+}
