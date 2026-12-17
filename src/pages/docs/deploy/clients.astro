@@ -1,0 +1,30 @@
+---
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import ClientDownloads from '../../../components/ClientDownloads.astro';
+const headings = [
+  { slug: 'web', text: '浏览器访问' },
+  { slug: 'apps', text: '原生客户端' },
+  { slug: 'login', text: '登录工作区' },
+  { slug: 'faq', text: '常见问题' },
+];
+---
+<DocsLayout headings={headings} description="AgentTeams 提供 Web、macOS、iOS 和 Android 客户端。同一工作区的账号可在不同设备上继续会话、查看任务和处理待办。">
+  <p>AgentTeams 提供 Web、macOS、iOS 和 Android 客户端。同一工作区的账号可在不同设备上继续会话、查看任务和处理待办。</p>
+  <h2 id="web">浏览器访问</h2>
+  <p>在部署主机打开安装器输出的 Dashboard 地址。通过统一网关访问时，浏览器使用带路径的地址，例如 <code>https://teams.example.com/dashboard/</code>。</p>
+  <h2 id="apps">原生客户端</h2>
+  <ClientDownloads />
+  <h2 id="login">登录工作区</h2>
+  <ol>
+    <li>在 App 里输入统一入口根地址，例如 <code>https://teams.example.com</code>。Mac 上的 Matrix 和 Controller 共用入口时，Controller 地址留空。</li>
+    <li>从其他设备连接时使用主机的局域网地址。HTTP 仅建议用于可信局域网。</li>
+    <li>登录后打开一个已知房间，发送一条消息，再查看任务看板。如果只能聊天，检查 Controller 路由。</li>
+  </ol>
+  <p><a href="/docs/deploy/network/">配置局域网访问和 HTTPS</a></p>
+  <h2 id="faq">常见问题</h2>
+  <h3>已经安装了客户端，还要部署服务吗？</h3>
+  <p>如果团队已经提供工作区地址，直接登录即可。第一次独立使用时，先按<a href="/docs/quickstart/">快速开始</a>部署服务。也可以只用浏览器访问 Dashboard。</p>
+  <h3>安装前要检查什么？</h3>
+  <p>先向管理员确认工作区运行的是 AgentTeams 1.3.0。客户端和服务端有各自的版本号，详见<a href="/docs/reference/versions/">版本兼容性</a>。</p>
+  <p>iOS 的 IPA 需要<a href="/docs/deploy/ios/">自行签名</a>。Android 提供已签名的 APK。macOS 的 DMG 适用于 Apple 芯片，使用临时签名，尚未通过 Apple 公证。也可以选择<a href="/docs/deploy/build-clients/">从源码构建</a>。</p>
+</DocsLayout>

@@ -32,6 +32,10 @@ code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospac
 .wordmark { display: inline-flex; gap: 11px; align-items: center; font-size: 23px; font-weight: 750; letter-spacing: -.8px; }
 .brand-mark { display: block; width: 31px; height: auto; flex: none; }
 .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 27px; font-size: 14px; margin-left: auto; }
+.site-language { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.site-language span { opacity: .45; }
+.site-language a { padding-block: 10px; }
+.site-language a[aria-current] { color: #77ed9f; font-weight: 600; }
 .header-resources { display: flex; align-items: center; gap: 24px; }
 .nav-commercial { display: inline-flex; align-items: center; gap: 6px; padding-left: 22px; border-left: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
 .nav-handbook { font-size: 13px; white-space: nowrap; }
@@ -148,17 +152,6 @@ code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospac
 .page-hero .signal { background: #62d9a0; }
 .page-hero .lead { color: #c1d2d4; }
 .lead { font-size: 16px; color: var(--muted); max-width: 680px; }
-.guide-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.guide-card { padding: 26px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-.guide-card:hover { border-color: #7ebfa1; }
-.guide-card h2 { margin-block: 22px 12px; display: flex; justify-content: space-between; gap: 10px; font-size: 20px; }
-.guide-card h2 span { color: var(--accent); }
-.guide-card p { font-size: 13px; color: var(--muted); }
-.source-note { padding-block: 28px 65px; font-size: 13px; color: var(--muted); }
-.source-note a { text-decoration: underline; text-underline-offset: 4px; }
-.document-layout { display: grid; grid-template-columns: 210px minmax(0, 760px); gap: 65px; padding-block: 65px 90px; }
-.doc-sidebar { display: flex; flex-direction: column; align-items: start; gap: 18px; font-size: 13px; padding-top: 7px; }
-.doc-sidebar p { font-size: 11px; letter-spacing: 1px; color: var(--muted); margin-bottom: 6px; }
 .prose { min-width: 0; }
 .prose h2 { font-size: 23px; margin-block: 43px 18px; line-height: 1.5; }
 .prose > p:not(.eyebrow) { margin-block: 16px; }
@@ -187,25 +180,32 @@ code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospac
 @media (max-width: 1000px) {
   .header { flex-wrap: wrap; padding-block: 20px; gap: 18px; }
   .nav { gap: 18px; }
+  .header-resources { order: 1; width: 100%; justify-content: space-between; }
+  .nav-commercial { border-left: 0; padding-left: 0; }
   .hero { gap: 30px; grid-template-columns: 1fr; }
   .hero-copy { max-width: 650px; }
   .hero h1 { font-size: 42px; }
   .runtime-strip { gap: 30px; }
   .runtime-strip > div { font-size: 16px; }
   .foundation-grid, .getting-started, .dashboard, .dashboard-start { gap: 45px; }
-  .document-layout { grid-template-columns: 170px minmax(0, 1fr); gap: 35px; }
 }
 @media (max-width: 760px) {
   .wrap { width: calc(100% - 40px); }
-  .header { min-height: 0; padding-block: 23px; flex-wrap: wrap; gap: 19px; }
-  .wordmark { font-size: 22px; }
-  .nav { width: 100%; justify-content: space-between; gap: 12px; font-size: 12px; }
-  .nav-github { padding: 6px 10px; }
-  .header-resources { width: 100%; justify-content: space-between; gap: 12px; }
-  .nav-commercial { padding-left: 0; border-left: 0; font-size: 12px; gap: 4px; }
-  .hero { width: calc(100% - 40px); grid-template-columns: 1fr; padding-block: 46px; gap: 38px; }
+  .header { min-height: 0; padding-block: 12px 16px; gap: 10px 6px; }
+  .wordmark { font-size: 18px; gap: 6px; }
+  .header .brand-mark { width: 24px; height: auto; }
+  .nav { gap: 12px; font-size: 12px; }
+  .nav-github { padding: 0; border: 0; }
+  .hero-page .nav-github { background: transparent; }
+  .site-language { gap: 5px; }
+  .site-language svg, .nav-github span { display: none; }
+  .nav-commercial, .nav-handbook { font-size: 12px; }
+  .hero { width: calc(100% - 40px); grid-template-columns: 1fr; padding-block: 30px 40px; gap: 30px; }
   .hero h1 { font-size: clamp(30px, 7.5vw, 44px); letter-spacing: -1px; }
-  .hero .intro { font-size: 14px; }
+  .hero .intro { font-size: 14px; line-height: 1.7; }
+  .hero h1 { margin-block: 18px 14px; }
+  .hero .actions { margin-top: 20px; }
+  .hero .button { gap: 12px; padding: 12px 16px; font-size: 13px; }
   .hero-copy > .eyebrow { padding-inline: 10px; font-size: 9px; letter-spacing: .4px; }
   .closing-cta { flex-direction: column; align-items: start; padding-block: 50px; }
   .runtime-strip { align-items: start; flex-direction: column; gap: 18px; }
@@ -217,7 +217,7 @@ code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospac
   .section { padding-block: 55px; }
   .section-heading { display: block; margin-bottom: 30px; }
   .section-heading > p { margin-top: 20px; max-width: none; }
-  .steps-grid, .foundation-grid, .getting-started, .guide-grid, .dashboard, .dashboard-features, .dashboard-start { grid-template-columns: 1fr; }
+  .steps-grid, .foundation-grid, .getting-started, .dashboard, .dashboard-features, .dashboard-start { grid-template-columns: 1fr; }
   .steps-grid { gap: 28px; }
   .foundation { padding-block: 45px; }
   .foundation-grid, .getting-started { gap: 34px; }
@@ -225,13 +225,21 @@ code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospac
   .page-intro { padding-block: 45px 30px; }
   .page-hero { margin-bottom: 30px; }
   .page-hero .page-intro { padding-block: 42px 48px; }
-  .document-layout { display: block; padding-block: 32px 55px; }
-  .doc-sidebar { flex-direction: row; flex-wrap: wrap; gap: 12px 20px; padding-bottom: 26px; margin-bottom: 28px; border-bottom: 1px solid var(--line); font-size: 12px; }
-  .doc-sidebar > p { width: 100%; margin: 0; }
   .prose h1, .page-intro h1 { font-size: 34px; }
   .community-list > a { gap: 18px; }
   .community-list h2 { font-size: 19px; }
   .not-found { padding-block: 65px; }
+}
+@media (max-width: 760px) and (max-height: 650px) {
+  .hero { padding-top: 24px; }
+  .hero-copy > .eyebrow { display: none; }
+  .hero h1 { margin-top: 0; }
+}
+@media (max-width: 370px) {
+  .header.wrap { width: calc(100% - 24px); }
+  .nav { gap: 9px; }
+  .wordmark { font-size: 16px; }
+  .header .brand-mark { width: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

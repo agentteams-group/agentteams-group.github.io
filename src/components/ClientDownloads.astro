@@ -1,0 +1,95 @@
+---
+import { existsSync, readFileSync } from 'node:fs';
+import { isEnglish } from '../lib/site';
+
+interface Props { hero?: boolean }
+const { hero = false } = Astro.props;
+const english = isEnglish(Astro.url.pathname);
+const docs = english ? '/docs/en/' : '/docs/';
+const releases: Record<string, string[]> = JSON.parse(readFileSync('public/downloads/releases.json', 'utf8'));
+const source = english ? 'Build from source' : '源码构建';
+const iosGuide = docs + 'deploy/ios/';
+const platforms = [
+  { name: 'Web', minimum: '', format: '', icon: 'M3 4h18v16H3zM3 9h18M6 6.5h1m2 0h1' },
+  { name: 'iOS', minimum: '17+', format: 'ipa', icon: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2' },
+  { name: 'Android', minimum: '8.0+', format: 'apk', icon: 'M2 17a10 10 0 0 1 20 0H2ZM7 8 4.5 4m12.5 4 2.5-4M8 12v1m8-1v1' },
+  { name: 'macOS', minimum: '14+', format: 'dmg', icon: 'M4 5h16v12H4zM2 19h20' },
+].map(platform => {
+  const { name, format } = platform;
+  const versions = releases[name] ?? [];
+  const packages = versions.map(version => ({
+    version,
+    url: new URL(`/downloads/${version}/AgentTeams-${version}-${name === 'iOS' ? 'ios-unsigned' : name.toLowerCase()}.${format}`, Astro.site),
+  })).filter(pkg => import.meta.env.DEV || existsSync('public' + pkg.url.pathname));
+  const guide = name === 'Web' ? docs + 'deploy/clients/#web' : docs + 'deploy/build-clients/#' + name.toLowerCase();
+  const pending = english ? 'Pending' : '待发布';
+  const detail = format ? `${format.toUpperCase()} · ${packages[0]?.version ?? versions[0]} ${packages.length ? '↓' : pending}` : 'Dashboard';
+  return { ...platform, packages, guide, detail };
+});
+const compatibility = english
+  ? 'Native apps v0.0.1 (preview) for AgentTeams 1.3.0'
+  : '原生客户端 v0.0.1 预发布版 · 配套 AgentTeams 1.3.0';
+---
+{hero ? (
+  <div class="client-links" id="downloads" role="group" aria-label={english ? 'Get AgentTeams' : '客户端入口'}>
+    {platforms.map(({ name, icon, format, packages, guide, detail }) => {
+      const href = format ? packages[0]?.url : guide;
+      const Tag = href ? 'a' : 'span';
+      return <div class="platform">
+        <Tag href={href} download={packages.length > 0} class="platform-action">
+          <svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d={icon}/></svg>
+          <strong>{name}</strong>
+          <small>{detail}</small>
+        </Tag>
+        {name === 'iOS' && <a class="ipa-guide" href={iosGuide}>{english ? 'AltStore guide' : 'AltStore 安装教程'} →</a>}
+      </div>;
+    })}
+    <p class="client-compatibility">{compatibility}</p>
+  </div>
+) : (
+  <div class="client-list">
+    <p>{compatibility}</p>
+    {platforms.slice(1).map(({ name, minimum, packages, format, guide, detail }) => (
+      <div>
+        <strong>{name} <small>{minimum}{name === 'macOS' && ' · Apple silicon'}</small></strong>
+        <span>
+          {format && !packages.length && <small>{detail}</small>}
+          {packages.map(({ version, url }) => (
+            <a download href={url}>{english ? 'Download' : '下载'} {name === 'iOS' && (english ? 'unsigned ' : '未签名 ')}{format.toUpperCase()} · {version} ↓</a>
+          ))}
+          {name === 'iOS' && <a href={iosGuide}>{english ? 'AltStore guide' : 'AltStore 安装教程'} →</a>}
+          <a href={guide}>{source} →</a>
+        </span>
+      </div>
+    ))}
+  </div>
+)}
+<style>
+  .client-links { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 32px; border-block: 1px solid #ffffff30; }
+  .client-compatibility { grid-column: 1 / -1; padding-bottom: 14px; font-size: 12px; line-height: 1.5; text-wrap: balance; color: #d7eae2; }
+  .platform { padding: 18px 0; font-size: 15px; }
+  .platform-action { display: grid; gap: 6px; }
+  .ipa-guide { display: inline-block; padding-top: 6px; color: #71e4ae; font-size: 11px; }
+  .platform svg { color: #71e4ae; margin-bottom: 4px; }
+  .platform small { font-size: 11px; line-height: 1.4; color: #c1d2d4; margin: 0; }
+  .platform strong { font-weight: 600; }
+  .platform a:hover, .platform a:hover small { color: #71e4ae; text-decoration: underline; text-underline-offset: 4px; }
+  span.platform-action svg { color: #afc6c6; }
+  @media (max-width: 580px), (min-width: 1001px) and (max-width: 1220px) {
+    .client-links { grid-template-columns: 1fr 1fr; margin-top: 22px; }
+    .platform { padding: 12px 0; }
+    .platform-action { grid-template-columns: auto 1fr; align-items: center; gap: 3px 10px; }
+    .ipa-guide { margin-left: 33px; }
+    .platform:nth-child(n+3) { border-top: 1px solid #ffffff20; }
+    .platform svg { grid-row: span 2; margin: 0; }
+  }
+
+  .client-list { border-block: 1px solid var(--line); font-size: 15px; margin: 18px 0; }
+  .client-list p { padding: 12px 14px; background: var(--accent-soft); color: var(--ink); line-height: 1.65; }
+  .client-list div, .client-list span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px 18px; }
+  .client-list div { justify-content: space-between; padding: 18px 0; }
+  .client-list div + div { border-top: 1px solid var(--line); }
+  small { margin-left: 4px; font-weight: 400; color: var(--muted); }
+  .client-list a { color: var(--accent); font-weight: 500; font-size: 14px; }
+  .client-list a:hover { text-decoration: underline; text-underline-offset: 4px; }
+</style>

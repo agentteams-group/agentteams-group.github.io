@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import test from 'node:test';
 
 test('the squad catalog links unique local templates and matching skills', () => {
-  const base = new URL('../public/skills/', import.meta.url);
+  const base = new URL('../public/examples/', import.meta.url);
   const read = path => JSON.parse(readFileSync(new URL(path, base), 'utf8'));
   const { version, squads } = read('squads.json');
   assert.equal(version, 1);
@@ -22,7 +22,7 @@ test('the squad catalog links unique local templates and matching skills', () =>
 });
 
 test('the debate template deploys a separate host and two sides without GitHub', () => {
-  const base = new URL('../public/skills/', import.meta.url);
+  const base = new URL('../public/examples/', import.meta.url);
   const { squads } = JSON.parse(readFileSync(new URL('squads.json', base), 'utf8'));
   assert.deepEqual(squads.filter(id => id === 'development-squad' || id === 'debate-squad'),
     ['development-squad', 'debate-squad']);

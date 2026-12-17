@@ -1,0 +1,21 @@
+---
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import InstallCommand from '../../../components/InstallCommand.astro';
+import { site } from '../../../lib/site';
+const headings = [
+  { slug: 'check', text: '确认现有环境' },
+  { slug: 'start', text: '启动 Dashboard' },
+  { slug: 'connect', text: '验证两个连接' },
+];
+---
+<DocsLayout headings={headings} description="Dashboard 可独立部署，为已有的本地 AgentTeams 实例提供 Web 管理界面。首次部署 AgentTeams 时，可使用完整安装流程一并安装 Dashboard。">
+  <p>Dashboard 可独立部署，为已有的本地 AgentTeams 实例提供 Web 管理界面。首次部署 AgentTeams 时，可使用<a href="/docs/quickstart/#prepare">完整安装流程</a>一并安装 Dashboard。</p>
+  <h2 id="check">确认现有环境</h2>
+  <p>在部署主机执行 <code>docker ps</code>，查看 Controller 和 Dashboard 的状态。如果已有 Dashboard，先检查安装输出中的端口。执行 <code>docker network inspect agentteams-net</code> 确认服务网络存在。Podman 用户将命令中的 docker 换成 podman。</p>
+  <h2 id="start">启动 Dashboard</h2>
+  <InstallCommand product="dashboard" />
+  <p>官网独立脚本默认安装 Dashboard {site.dashboardInstallVersion}，仅监听本机。按提示确认检测出的 Controller、Matrix 地址和端口。多个实例共用一台机器时，核对实例名称和网络，避免接入另一套服务。</p>
+  <h2 id="connect">验证两个连接</h2>
+  <p>从终端给出的地址登录，先在「成员与团队」查看已知的 Agent，再打开「助手」发送一条测试消息。前者验证管理数据，后者验证聊天链路。能打开页面但无法收发消息时，检查<a href="/docs/guide/settings/connection/">连接与后端</a>。</p>
+  <p>接入远端集群或独立配置运行环境时，参阅 <a href={site.dashboardRepository + '/blob/main/README.zh-CN.md'}>Dashboard 部署参数</a>。</p>
+</DocsLayout>

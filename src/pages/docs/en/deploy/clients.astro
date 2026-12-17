@@ -1,0 +1,30 @@
+---
+import DocsLayout from '../../../../layouts/DocsLayout.astro';
+import ClientDownloads from '../../../../components/ClientDownloads.astro';
+const headings = [
+  { slug: 'web', text: 'Web Dashboard' },
+  { slug: 'apps', text: 'Native clients' },
+  { slug: 'login', text: 'Sign in' },
+  { slug: 'faq', text: 'Frequently asked questions' },
+];
+---
+<DocsLayout headings={headings} description="AgentTeams is available on the web, macOS, iOS and Android. A single workspace account provides access to conversations, tasks and pending decisions across devices.">
+  <p>AgentTeams is available on the web, macOS, iOS and Android. A single workspace account provides access to conversations, tasks and pending decisions across devices.</p>
+  <h2 id="web">Web Dashboard</h2>
+  <p>On the host, open the Dashboard URL printed by the installer. With a unified gateway, use the Dashboard path, for example <code>https://teams.example.com/dashboard/</code>.</p>
+  <h2 id="apps">Native clients</h2>
+  <ClientDownloads />
+  <h2 id="login">Sign in</h2>
+  <ol>
+    <li>Enter the gateway root in the app, for example <code>https://teams.example.com</code>. On macOS, leave the Controller address empty when both services share the gateway.</li>
+    <li>Use the host’s LAN address on another device. Only use HTTP on a trusted local network.</li>
+    <li>Sign in, open a known room, send a message and check the task board. If only chat works, verify Controller routing.</li>
+  </ol>
+  <p><a href="/docs/en/deploy/network/">Configure LAN access and HTTPS</a></p>
+  <h2 id="faq">Frequently asked questions</h2>
+  <h3>Do I need to deploy a server after installing the app?</h3>
+  <p>If your team already has a workspace, sign in with its address. For a new workspace, follow the <a href="/docs/en/quickstart/">quickstart</a> first. You can also use Dashboard in a browser.</p>
+  <h3>What should I check before installing?</h3>
+  <p>Ask your administrator to confirm that the workspace runs AgentTeams 1.3.0. The clients and server have separate <a href="/docs/en/reference/versions/">version numbers</a>.</p>
+  <p>The iOS IPA requires <a href="/docs/en/deploy/ios/">signing</a>. The Android APK is signed. The macOS DMG contains an ad hoc signed app for Apple silicon. Apple notarization is pending. You can also <a href="/docs/en/deploy/build-clients/">build from source</a>.</p>
+</DocsLayout>

@@ -9,7 +9,7 @@ import { createDeploymentPlan, uploadWebsite } from '../scripts/deploy-oss.mjs';
 function fixture(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentteams-website-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  for (const file of [...requiredFiles, '_astro/site.abc123.css', 'images/team.svg']) {
+  for (const file of [...requiredFiles, 'skills/squads.json', '_astro/site.abc123.css', 'images/team.svg']) {
     fs.mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
     if (installerFiles.includes(file)) {
       fs.copyFileSync(new URL(`../public/${file}`, import.meta.url), path.join(directory, file));
@@ -17,7 +17,7 @@ function fixture(t) {
     }
     const route = `/${file.replace(/index\.html$/, '')}`;
     fs.writeFileSync(path.join(directory, file), file.endsWith('.html')
-      ? `<!doctype html><html lang="zh-CN"><head><title>AgentTeams</title><meta name="description" content="Team collaboration"><link rel="canonical" href="https://agentteams.cloud${route}"><link rel="stylesheet" href="/_astro/site.abc123.css"></head><body><main id="main"><a href="/docs/architecture/#roles">Architecture</a><h1 id="roles">Roles</h1></main></body></html>`
+      ? `<!doctype html><html lang="zh-CN"><head><title>AgentTeams</title><meta name="description" content="Team collaboration"><link rel="canonical" href="https://agentteams.cloud${route}"><link rel="stylesheet" href="/_astro/site.abc123.css"></head><body><main id="main"><a href="/docs/basics/architecture/#roles">Architecture</a><h1 id="roles">Roles</h1></main></body></html>`
       : 'fixture');
   }
   return directory;
@@ -25,7 +25,28 @@ function fixture(t) {
 
 test('valid nested pages and cross-page anchors can be published', (t) => {
   const files = validateBuild(fixture(t));
-  assert.ok(files.includes('docs/architecture/index.html'));
+  assert.ok(files.includes('docs/basics/architecture/index.html'));
+});
+
+test('old clients receive the same squad catalog', (t) => {
+  const directory = fixture(t);
+  fs.writeFileSync(path.join(directory, 'skills/squads.json'), 'stale');
+  assert.throws(() => validateBuild(directory), /outdated squad asset/);
+});
+
+test('client packages download as attachments with platform MIME types', async (t) => {
+  const directory = fixture(t);
+  fs.mkdirSync(path.join(directory, 'downloads'));
+  const packages = ['test.apk', 'test.dmg', 'AgentTeams-v0.0.1-ios-unsigned.ipa'];
+  for (const name of packages) fs.writeFileSync(path.join(directory, 'downloads', name), 'fixture');
+  const uploads = new Map();
+  await uploadWebsite({ put: async (key, _file, options) => uploads.set(key, options) }, createDeploymentPlan(directory), () => {});
+  assert.equal(uploads.get('downloads/test.apk').mime, 'application/vnd.android.package-archive');
+  assert.equal(uploads.get('downloads/test.dmg').mime, 'application/x-apple-diskimage');
+  assert.equal(uploads.get('downloads/AgentTeams-v0.0.1-ios-unsigned.ipa').mime, 'application/octet-stream');
+  for (const name of packages) {
+    assert.equal(uploads.get('downloads/' + name).headers['Content-Disposition'], 'attachment');
+  }
 });
 
 test('missing stylesheet blocks publication even when every page exists', (t) => {
@@ -36,7 +57,7 @@ test('missing stylesheet blocks publication even when every page exists', (t) =>
 
 test('broken fragment links block publication', (t) => {
   const directory = fixture(t);
-  const file = path.join(directory, 'docs/architecture/index.html');
+  const file = path.join(directory, 'docs/basics/architecture/index.html');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('id="roles"', 'id="changed"'));
   assert.throws(() => validateBuild(directory), /Missing anchor/);
 });

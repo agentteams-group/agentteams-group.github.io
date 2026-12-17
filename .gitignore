@@ -2,6 +2,7 @@ node_modules/
 dist/
 .astro/
 .artifacts/
+public/downloads/v*/
 .env
 .env.*
 !.env.example

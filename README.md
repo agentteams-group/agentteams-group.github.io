@@ -29,9 +29,10 @@ npm run preview     # 预览 dist，默认 http://localhost:4321
 | 路径 | 内容 |
 | --- | --- |
 | `/` | 产品首页、Dashboard 协作 GIF、一行安装命令、协作流程与基础设施介绍 |
-| `/quickstart/` | 本地安装、Dashboard 入口和首次协作的简要指南 |
-| `/docs/` | Dashboard、部署、架构和排障文档入口 |
-| `/docs/architecture/` | 系统角色与协作基础设施概览 |
+| `/docs/quickstart/` | 本地安装、Dashboard 入口和首次协作的简要指南 |
+| `/docs/`、`/docs/en/` | 中英文文档，目录维护在 `src/lib/docs.ts` |
+| `/examples/squads.json` | 小队清单，模板与角色技能位于 `public/examples/<小队标识>/`，构建时同步生成旧版 `/skills/` 地址 |
+| `/docs/basics/architecture/` | 系统角色与协作基础设施概览 |
 | `/community/` | 问题反馈、代码贡献、文档及版本入口 |
 | `/404.html` | 不存在页面的错误页 |
 | `/agentteams-install.sh` | 随官网发布的稳定安装脚本 |
@@ -72,7 +73,7 @@ dashboard-installer-release.json # Dashboard 独立版本与来源、校验值
 ## 内容维护
 
 - 首页、简要指南和导航在本仓维护；更新产品行为时，核对主项目对应文档。
-- 完整产品文档继续在 [AgentTeams 主仓](https://github.com/agentscope-ai/AgentTeams/tree/main/docs)
+- 产品实现与技术契约在 [AgentTeams 主仓](https://github.com/agentscope-ai/AgentTeams/tree/main/docs)
   维护，当前官网直接链接到该来源，不在两个仓库复制整套文档。
 - 首页和快速开始统一使用 `curl -fsSL https://agentteams.cloud/install.sh | bash`。
   完整脚本和许可证在 `public/` 中维护，
@@ -82,7 +83,7 @@ dashboard-installer-release.json # Dashboard 独立版本与来源、校验值
   快速开始文档提供命令；使用 `npm run installer:update:dashboard -- vX.Y.Z` 单独升级其稳定版本。
 - Dashboard 内容以 [开源 Dashboard 仓库](https://github.com/agentteams-group/agentteams-dashboard) 为来源，
   安装集成行为以 AgentTeams 主仓的本地部署指南为准；介绍、快速开始和架构图应同步维护。
-- 站内链接采用目录形式，例如 `/docs/architecture/`。新增页面时应更新文档导航；核心页面应加入
+- 站内链接采用目录形式，例如 `/docs/basics/architecture/`。新增页面时应更新文档导航；核心页面应加入
   `scripts/validate-build.mjs` 的必需产物清单。
 - `public/` 中只能放可公开资源。不要放入凭证、私有配置、源码仓库或构建缓存。
 - 架构图源文件为 `public/architecture.svg`，由 `ArchitectureDiagram.astro` 在首页和架构文档页复用。
@@ -101,3 +102,13 @@ dashboard-installer-release.json # Dashboard 独立版本与来源、校验值
 
 没有配置部署开关时，CI 正常验证并记录跳过部署的原因。首次启用及所需 Variables、Secrets
 见 [部署说明](docs/deployment.md)。本地生成这些文件不会创建云资源、修改 DNS 或开启 GitHub 部署。
+
+## 客户端安装包
+
+官网按版本保存安装包。客户端 v0.0.1 为预发布版，配套 AgentTeams 1.3.0，使用以下地址。
+
+- `/downloads/v0.0.1/AgentTeams-v0.0.1-ios-unsigned.ipa`
+- `/downloads/v0.0.1/AgentTeams-v0.0.1-android.apk`
+- `/downloads/v0.0.1/AgentTeams-v0.0.1-macos.dmg`
+
+在 `public/downloads/releases.json` 中按新到旧维护已发布的版本号（含 v）。本地开发服务直接链接官网。构建时，`.github/workflows/website.yml` 从客户端 Release 下载安装包到对应版本目录并校验 SHA-256，安装包不提交 Git。本地执行静态构建时也需要将已校验的文件放入对应目录，未提供文件的平台显示待发布。iOS 安装说明位于 `/docs/deploy/ios/`。

@@ -12,7 +12,9 @@ const installerReleases = [
 export const installerFiles = [...installerReleases.flatMap(([name]) => [`${name}.sh`, `${name}.LICENSE`]), 'agentteams-install.ps1', 'install.sh', 'install.ps1', 'install-preview.sh'];
 export const requiredFiles = [
   'index.html', 'quickstart/index.html', 'docs/index.html',
-  'docs/architecture/index.html', 'docs/network/index.html', 'community/index.html', '404.html',
+  'docs/quickstart/index.html', 'docs/basics/architecture/index.html', 'docs/deploy/network/index.html', 'community/index.html', '404.html',
+  'examples/development-squad/index.html', 'examples/squads.json',
+  'examples/debate-squad/index.html', 'examples/community-contribution/index.html',
   'favicon.svg', 'logo.svg', 'agentcore-logo.svg', 'robots.txt', 'sitemap-index.xml',
   ...installerFiles,
 ];
@@ -50,16 +52,25 @@ export function validateBuild(directory) {
   }
   const previewSyntax = spawnSync('bash', ['-n', path.join(directory, 'install-preview.sh')], { encoding: 'utf8' });
   if (previewSyntax.status !== 0) throw new Error(`Installer syntax check failed: install-preview.sh: ${previewSyntax.stderr || previewSyntax.error}`);
+  for (const file of files.filter(file => file.startsWith('examples/') && /\.(json|md)$/.test(file))) {
+    const legacy = file.replace(/^examples\//, 'skills/');
+    if (!available.has(legacy) || !fs.readFileSync(path.join(directory, file)).equals(fs.readFileSync(path.join(directory, legacy)))) {
+      throw new Error(`Missing or outdated squad asset: ${legacy}`);
+    }
+  }
   const pages = new Map();
   for (const file of files.filter((file) => file.endsWith('.html'))) {
     const { document } = parseHTML(fs.readFileSync(path.join(directory, file), 'utf8'));
     if (!document.querySelector('title')?.textContent.trim()) throw new Error(`Missing title: ${file}`);
     if (!document.querySelector('meta[name="description"]')?.getAttribute('content')) throw new Error(`Missing description: ${file}`);
-    if (document.documentElement.lang !== 'zh-CN') throw new Error(`Missing page language: ${file}`);
+    if (document.documentElement.lang !== (/^(docs\/)?en\//.test(file) ? 'en' : 'zh-CN')) throw new Error(`Missing page language: ${file}`);
     if (!document.querySelector('main')) throw new Error(`Missing main landmark: ${file}`);
     const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
     const pagePath = `/${file.replace(/index\.html$/, '')}`;
-    if (canonical !== new URL(pagePath, origin).href) throw new Error(`Incorrect canonical URL: ${file}`);
+    const redirect = document.querySelector('meta[http-equiv="refresh"]')?.getAttribute('content');
+    const destination = redirect?.match(/^0;url=(\/docs\/[^?#]+\/)$/)?.[1];
+    if (destination && !available.has(destination.slice(1) + 'index.html')) throw new Error(`Missing redirect target: ${file}`);
+    if (canonical !== new URL(destination ?? pagePath, origin).href) throw new Error(`Incorrect canonical URL: ${file}`);
     if (file !== '404.html' && document.querySelector('meta[name="robots"]')?.getAttribute('content')?.includes('noindex')) {
       throw new Error(`Published page has noindex: ${file}`);
     }

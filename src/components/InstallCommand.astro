@@ -1,24 +1,26 @@
 ---
-import { site } from '../lib/site';
+import { site, isEnglish } from '../lib/site';
 interface Props { product?: 'agentteams' | 'dashboard'; }
+const english = isEnglish(Astro.url.pathname);
 const dashboard = Astro.props.product === 'dashboard';
 const command = dashboard ? site.dashboardInstallCommand : site.installCommand;
 const version = dashboard ? site.dashboardInstallVersion : site.installVersion;
 const repository = dashboard ? site.dashboardRepository : site.repository;
 ---
 <div class="install-command">
-  <div class="code-label"><span>macOS / Linux · Bash</span><button type="button" data-copy-install>复制命令</button></div>
+  <div class="code-label"><span>macOS / Linux · Bash</span><button type="button" data-copy-install>{english ? 'Copy command' : '复制命令'}</button></div>
   <pre><code>{command}</code></pre>
-  <p class="installer-release"><span>稳定版 {version}</span><a href={`${repository}/releases/tag/${version}`}>版本说明 ↗</a></p>
+  <p class="installer-release"><span>{english ? 'Stable' : '稳定版'} {version}</span><a href={`${repository}/releases/tag/${version}`}>{english ? 'Release notes' : '版本说明'} ↗</a></p>
   <span class="sr-only" data-copy-status role="status" aria-live="polite"></span>
 </div>
 {!dashboard && <div class="install-command">
-  <div class="code-label"><span>Windows · PowerShell</span><button type="button" data-copy-install>复制命令</button></div>
+  <div class="code-label"><span>Windows · PowerShell</span><button type="button" data-copy-install>{english ? 'Copy command' : '复制命令'}</button></div>
   <pre><code>{"iwr -UseBasicParsing https://agentteams.cloud/install.ps1 | iex"}</code></pre>
-  <p class="installer-release"><span>稳定版 {version}</span><a href={`${repository}/releases/tag/${version}`}>版本说明 ↗</a></p>
+  <p class="installer-release"><span>{english ? 'Stable' : '稳定版'} {version}</span><a href={`${repository}/releases/tag/${version}`}>{english ? 'Release notes' : '版本说明'} ↗</a></p>
   <span class="sr-only" data-copy-status role="status" aria-live="polite"></span>
 </div>}
 <script>
+  const english = document.documentElement.lang === 'en';
   document.querySelectorAll<HTMLButtonElement>('[data-copy-install]').forEach((button) => {
     button.addEventListener('click', async () => {
       const block = button.closest('.install-command');
@@ -27,11 +29,11 @@ const repository = dashboard ? site.dashboardRepository : site.repository;
       if (!command || !status) return;
       try {
         await navigator.clipboard.writeText(command);
-        button.textContent = '已复制 ✓';
-        status.textContent = '安装命令已复制。';
+        button.textContent = english ? 'Copied ✓' : '已复制 ✓';
+        status.textContent = english ? 'Install command copied.' : '安装命令已复制。';
       } catch {
-        button.textContent = '请手动复制';
-        status.textContent = '无法访问剪贴板，请选择下方命令并复制。';
+        button.textContent = english ? 'Copy manually' : '请手动复制';
+        status.textContent = english ? 'Select and copy the command below.' : '无法访问剪贴板，请选择下方命令并复制。';
       }
     });
   });

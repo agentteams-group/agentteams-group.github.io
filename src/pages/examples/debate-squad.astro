@@ -1,57 +1,38 @@
 ---
-import SiteLayout from '../../layouts/SiteLayout.astro';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+const headings = [
+  { slug: 'start', text: '部署小队' },
+  { slug: 'motion', text: '发起辩论' },
+  { slug: 'rounds', text: '三轮交锋' },
+  { slug: 'follow-up', text: '追问与复盘' },
+];
 ---
-<SiteLayout title="辩论小队 · 方案评审" description="用 AgentTeams 辩论赛小队做一次方案评审。向主持人发一个辩题，看正反双方三轮交锋，再根据争议点追问。">
-  <div class="hero-band page-hero">
-    <section class="wrap page-intro">
-      <p class="eyebrow"><span class="signal"></span>v1.3.0 应用场景 · 辩论小队</p>
-      <h1>AI 代码通过测试后，<br /><span>能自动合并吗？</span></h1>
-      <p class="lead">把团队拿不准的方案交给三个 Agent。正反双方轮流立论、质询和回应，主持人最后指出哪些条件会改变结论，哪些问题还需要证据。</p>
+<DocsLayout headings={headings} description="辩论小队由一名主持人和正反两名辩手组成。本案例以 AI 生成代码的自动合并策略为议题，展示如何通过三轮交锋评估方案的收益、风险和适用条件。">
+  <p>辩论小队由一名主持人和正反两名辩手组成。本案例以 AI 生成代码的自动合并策略为议题，展示如何通过三轮交锋评估方案的收益、风险和适用条件。</p>
+  <section id="start">
+      <h2>部署一位主持人和两位辩手</h2>
+      <p>在支持 v1.3.0 小队模板的 Dashboard 中，以管理员身份打开「助手」里的 Manager 私聊，点击「部署小队」→「部署辩论赛小队」。保留默认小队标识 <code>debate-cup</code> 或填写新标识，选择统一模型或沿用默认模型，点击「一键部署」。</p>
+      <p>三位 Agent 都使用 Codex。这个场景只讨论方案，无需连接 GitHub。等 Manager 确认小队就绪，就可以向主持人发起辩论。</p>
     </section>
-  </div>
-  <div class="wrap document-layout">
-    <aside class="doc-sidebar" aria-label="页面目录">
-      <p>辩论小队</p>
-      <a href="#start">部署小队</a>
-      <a href="#motion">发起辩论</a>
-      <a href="#rounds">三轮交锋</a>
-      <a href="#follow-up">追问与复盘</a>
-      <a href="/docs/">全部文档 →</a>
-    </aside>
-    <article class="prose">
-      <section id="start">
-        <h2>部署一位主持人和两位辩手</h2>
-        <p>在支持 v1.3.0 小队模板的 Dashboard 中，以管理员身份打开「助手」里的 Manager 私聊，点击「部署小队」→「部署辩论赛小队」。保留默认小队标识 <code>debate-cup</code> 或填写新标识，选择统一模型或沿用默认模型，点击「一键部署」。</p>
-        <p>三位 Agent 都使用 Codex。这个场景只讨论方案，无需连接 GitHub。等 Manager 确认小队就绪，就可以向主持人发起辩论。</p>
-      </section>
-      <section id="motion">
-        <h2>把这段话发给主持人</h2>
-        <blockquote>请组织三轮辩论。辩题是「AI 提交的代码只要通过全部自动化测试，就应该自动合并」。请双方结合我们每天都要发布的情况，讨论评审等待时间和漏测风险。最后请主持人指出最有说服力的论据、仍有分歧的地方，以及做决定前还要查哪些数据。</blockquote>
-        <p>你也可以换成团队正在讨论的提案。把提案写成一句可以支持或反对的主张，再补充你在意的限制条件。</p>
-      </section>
-      <section id="rounds">
-        <h2>在任务房看三轮交锋</h2>
-        <p>主持人默认安排六次发言，正反两位辩手各发言三次。每位辩手都能读到此前的完整发言。下面用一段示例说明，前一轮的质疑怎样改变下一轮的讨论。</p>
-        <ol>
-          <li><strong>立论与质询。</strong>正方提出，自动合并可以让修复赶上当天发布。反方追问，如果测试只覆盖新装，谁来发现老用户升级后配置丢失？</li>
-          <li><strong>回应与反问。</strong>正方提出补齐升级测试，并追问人工评审能否发现同样的遗漏。反方要求说明，谁来判断哪些升级路径还缺测试？</li>
-          <li><strong>双方结辩。</strong>正方说明哪些改动可以交给自动化检查。反方指出配置迁移的风险，并解释为什么这类改动仍值得人工复核。</li>
-        </ol>
-      </section>
-      <section id="follow-up">
-        <h2>让主持人说清楚，什么会改变结论</h2>
-        <p>主持人依据实际发言做评议。读完结论后，你可以回到原会话，改变一个条件再追问。</p>
-        <blockquote>如果只对文档和测试代码开放自动合并，双方最关键的分歧还成立吗？请把适用范围、例外情况和需要补查的数据整理成一页评审报告。</blockquote>
-        <p>需要书面报告时，由主持人整理交付。你可以在任务详情逐条回看六次发言，核对结论引用了哪些论据。</p>
-        <p>查看<a href="/skills/debate-squad/manifest.json">小队配置</a>与角色 Skill · <a href="/skills/debate-squad/v1/debate-squad-host/SKILL.md">主持人</a> · <a href="/skills/debate-squad/v1/debate-squad-pro/SKILL.md">正方</a> · <a href="/skills/debate-squad/v1/debate-squad-con/SKILL.md">反方</a></p>
-      </section>
-    </article>
-  </div>
-</SiteLayout>
-
-<style>
-  .document-layout { padding-top: 0; }
-  .prose section:first-child h2 { margin-top: 0; }
-  .prose p + p { margin-top: 14px; }
-  .prose ol { padding-left: 1.5em; }
-</style>
+    <section id="motion">
+      <h2>把这段话发给主持人</h2>
+      <blockquote>请组织三轮辩论。辩题是「AI 提交的代码只要通过全部自动化测试，就应该自动合并」。请双方结合我们每天都要发布的情况，讨论评审等待时间和漏测风险。最后请主持人指出最有说服力的论据、仍有分歧的地方，以及做决定前还要查哪些数据。</blockquote>
+      <p>你也可以换成团队正在讨论的提案。把提案写成一句可以支持或反对的主张，再补充你在意的限制条件。</p>
+    </section>
+    <section id="rounds">
+      <h2>在任务房看三轮交锋</h2>
+      <p>主持人默认安排六次发言，正反两位辩手各发言三次。每位辩手都能读到此前的完整发言。下面用一段示例说明，前一轮的质疑怎样改变下一轮的讨论。</p>
+      <ol>
+        <li><strong>立论与质询。</strong>正方提出，自动合并可以让修复赶上当天发布。反方追问，如果测试只覆盖新装，谁来发现老用户升级后配置丢失？</li>
+        <li><strong>回应与反问。</strong>正方提出补齐升级测试，并追问人工评审能否发现同样的遗漏。反方要求说明，谁来判断哪些升级路径还缺测试？</li>
+        <li><strong>双方结辩。</strong>正方说明哪些改动可以交给自动化检查。反方指出配置迁移的风险，并解释为什么这类改动仍值得人工复核。</li>
+      </ol>
+    </section>
+    <section id="follow-up">
+      <h2>让主持人说清楚，什么会改变结论</h2>
+      <p>主持人依据实际发言做评议。读完结论后，你可以回到原会话，改变一个条件再追问。</p>
+      <blockquote>如果只对文档和测试代码开放自动合并，双方最关键的分歧还成立吗？请把适用范围、例外情况和需要补查的数据整理成一页评审报告。</blockquote>
+      <p>需要书面报告时，由主持人整理交付。你可以在任务详情逐条回看六次发言，核对结论引用了哪些论据。</p>
+      <p>查看<a href="/examples/debate-squad/manifest.json">小队配置</a>与角色 Skill · <a href="/examples/debate-squad/v1/debate-squad-host/SKILL.md">主持人</a> · <a href="/examples/debate-squad/v1/debate-squad-pro/SKILL.md">正方</a> · <a href="/examples/debate-squad/v1/debate-squad-con/SKILL.md">反方</a></p>
+    </section>
+</DocsLayout>
