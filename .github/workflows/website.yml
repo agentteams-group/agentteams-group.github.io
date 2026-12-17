@@ -34,6 +34,19 @@ jobs:
           $tokens = $null; $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile("$PWD/public/agentteams-install.ps1", [ref]$tokens, [ref]$errors) > $null
           if ($errors.Count) { $errors; exit 1 }
+      - name: Fetch verified AgentTeams App v0.0.1 installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: public
+        run: |
+          mkdir -p downloads/v0.0.1
+          cd downloads/v0.0.1
+          gh release download v0.0.1 --repo agentteams-group/agentteams-app-client --pattern 'AgentTeams-v0.0.1-*' --clobber
+          sha256sum -c - <<'SHA256'
+          5ff1d049ddf1a79de22f53300187ff5b197b2d45fcc3ccb61386c7f829c88727  AgentTeams-v0.0.1-android.apk
+          28646356560340ee0a0b75c769f65a5e2b9c1c266893ecfa3ff9fb1f5583beaf  AgentTeams-v0.0.1-ios-unsigned.ipa
+          accf31bd4ebcda242594da7f5757f8aabc9051a2dd5db0105792572de1c1a120  AgentTeams-v0.0.1-macos.dmg
+          SHA256
       - run: npm run build
       - run: npm run deploy:plan
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
