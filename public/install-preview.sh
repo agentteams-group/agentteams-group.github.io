@@ -4061,7 +4061,8 @@ WantedBy=default.target"
 
 # Fresh Core 1.2.8+ installs use one entry. Upgrades retain the previous topology.
 configure_unified_entry_version() {
-    local supported=0 version="${AGENTTEAMS_VERSION:-v1.2.7}"
+    local supported=0 version
+    version="$(_normalize_version "${AGENTTEAMS_VERSION:-v1.2.7}")"
     [ "${version}" != latest ] || version="${AGENTTEAMS_KNOWN_STABLE_VERSION}"
     if ! _ver_lt "${version}" v1.2.8; then supported=1; fi
     local default="${supported}"
