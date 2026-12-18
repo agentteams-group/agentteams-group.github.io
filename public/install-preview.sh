@@ -728,8 +728,8 @@ msg() {
         "install.version.invalid.zh") text="无效选择，使用最新稳定版 (%s)" ;;
         "install.version.invalid.en") text="Invalid choice, defaulting to latest stable version (%s)" ;;
         # --- Existing installation detected ---
-        "install.existing.detected.zh") text="检测到已有 Manager 安装（env 文件: %s）" ;;
-        "install.existing.detected.en") text="Existing Manager installation detected (env file: %s)" ;;
+        "install.existing.detected.zh") text="检测到已有 Manager 安装" ;;
+        "install.existing.detected.en") text="Existing Manager installation detected" ;;
         "install.existing.choose.zh") text="选择操作:" ;;
         "install.existing.choose.en") text="Choose an action:" ;;
         "install.existing.upgrade.zh") text="  1) 就地升级（保留数据、工作空间、env 文件）" ;;
@@ -761,12 +761,14 @@ msg() {
         # --- Clean reinstall messages ---
         "install.reinstall.performing.zh") text="执行全新重装..." ;;
         "install.reinstall.performing.en") text="Performing clean reinstall..." ;;
+        "install.reinstall.bind.zh") text="数据目录 %s 是主机挂载目录，不能自动清空。已取消重装。" ;;
+        "install.reinstall.bind.en") text="Data directory %s is a host bind mount and cannot be erased automatically. Reinstall cancelled." ;;
         "install.reinstall.warn_stop.zh") text="⚠️  以下运行中的容器将被停止:" ;;
         "install.reinstall.warn_stop.en") text="⚠️  The following running containers will be stopped:" ;;
         "install.reinstall.warn_delete.zh") text="⚠️  警告: 以下内容将被删除:" ;;
         "install.reinstall.warn_delete.en") text="⚠️  WARNING: This will DELETE the following:" ;;
-        "install.reinstall.warn_volume.zh") text="   - Docker 卷: ${DEFAULT_DATA_VOLUME}" ;;
-        "install.reinstall.warn_volume.en") text="   - Docker volume: ${DEFAULT_DATA_VOLUME}" ;;
+        "install.reinstall.warn_volume.zh") text="   - Docker 卷: %s" ;;
+        "install.reinstall.warn_volume.en") text="   - Docker volume: %s" ;;
         "install.reinstall.warn_env.zh") text="   - Env 文件: %s" ;;
         "install.reinstall.warn_env.en") text="   - Env file: %s" ;;
         "install.reinstall.warn_workspace.zh") text="   - Manager 工作空间: %s" ;;
@@ -787,8 +789,8 @@ msg() {
         "install.reinstall.confirmed.en") text="Confirmed. Cleaning up..." ;;
         "install.reinstall.removed_worker.zh") text="  已移除 worker: %s" ;;
         "install.reinstall.removed_worker.en") text="  Removed worker: %s" ;;
-        "install.reinstall.removing_volume.zh") text="正在移除 Docker 卷: ${DEFAULT_DATA_VOLUME}" ;;
-        "install.reinstall.removing_volume.en") text="Removing Docker volume: ${DEFAULT_DATA_VOLUME}" ;;
+        "install.reinstall.removing_volume.zh") text="正在移除 Docker 卷: %s" ;;
+        "install.reinstall.removing_volume.en") text="Removing Docker volume: %s" ;;
         "install.reinstall.warn_volume_fail.zh") text="  警告: 无法移除卷（可能有引用）" ;;
         "install.reinstall.warn_volume_fail.en") text="  Warning: Could not remove volume (may have references)" ;;
         "install.reinstall.removing_proxy.zh") text="正在移除 Docker API 代理容器: ${CONTROLLER_CONTAINER}" ;;
@@ -2678,8 +2680,33 @@ prepare_stale_config() {
 
 step_existing() {
     local existing_env="${AGENTTEAMS_ENV_FILE:-${HOME}/${MANAGER_CONTAINER}.env}"
-    log "$(msg install.existing.detected "${existing_env}")"
+    log "$(msg install.existing.detected)"
     if prepare_stale_config "${existing_env}"; then return 0; fi
+    local UPGRADE_CHOICE=1
+    if [ "${AGENTTEAMS_COMMAND:-manager}" = reinstall ]; then
+        UPGRADE_CHOICE=2
+    elif [ "${AGENTTEAMS_NON_INTERACTIVE}" != "1" ]; then
+        echo ""
+        echo "$(msg install.existing.choose)"
+        echo "$(msg install.existing.upgrade)"
+        echo "$(msg install.existing.reinstall)"
+        echo "$(msg install.existing.cancel)"
+        echo ""
+        read -r -p "$(msg install.existing.prompt): " UPGRADE_CHOICE || UPGRADE_CHOICE=3
+    fi
+    case "${UPGRADE_CHOICE}" in
+        1|'') apply_existing_choice "${existing_env}" 1 ;;
+        2)
+            # Keep old credentials and image pins out of the fresh installation.
+            ( apply_existing_choice "${existing_env}" 2 )
+            unset AGENTTEAMS_RECOVERED_CONFIG
+            ;;
+        *) log "$(msg install.existing.cancelled)"; exit 0 ;;
+    esac
+}
+
+apply_existing_choice() {
+    local existing_env="$1"
     local running_manager="" running_workers="" existing_workers=""
     if ${DOCKER_CMD} ps --format '{{.Names}}' | grep -q "^${MANAGER_CONTAINER}$"; then
         running_manager="${MANAGER_CONTAINER}"
@@ -2717,10 +2744,8 @@ step_existing() {
         /*) [ -d "${AGENTTEAMS_DATA_DIR}" ] || die "$(msg upgrade.recovery_failed)" ;;
         *) ${DOCKER_CMD} volume inspect "${AGENTTEAMS_DATA_DIR}" >/dev/null 2>&1 || die "$(msg upgrade.recovery_failed)" ;;
     esac
-    local UPGRADE_CHOICE=upgrade
-    [ "${AGENTTEAMS_COMMAND:-manager}" != reinstall ] || UPGRADE_CHOICE=reinstall
-    case "${UPGRADE_CHOICE}" in
-        upgrade)
+    case "$2" in
+        1)
             AGENTTEAMS_UPGRADE=1
             AGENTTEAMS_UPGRADE_KEEP_ALL=1
             inherit_legacy_copaw_worker_image "${existing_env}"
@@ -2739,13 +2764,20 @@ step_existing() {
             fi
             UPGRADE_EXISTING_WORKERS="${existing_workers}"
             ;;
-        2|reinstall)
+        2)
             log "$(msg install.reinstall.performing)"
-            local existing_workspace=""
-            if [ -f "${existing_env}" ]; then
-                existing_workspace=$(grep '^AGENTTEAMS_WORKSPACE_DIR=' "${existing_env}" 2>/dev/null | cut -d= -f2-)
+            local existing_workspace volume
+            existing_workspace=$(detect_installed_workspace)
+            if [ -z "${existing_workspace}" ] && [ -f "${existing_env}" ]; then
+                existing_workspace=$(sed -n 's/^AGENTTEAMS_WORKSPACE_DIR=//p' "${existing_env}" | tr -d '\r' | tail -1)
             fi
-            [ -z "${existing_workspace}" ] && existing_workspace="${HOME}/${MANAGER_CONTAINER}"
+            case "${existing_workspace}" in
+                /|"${HOME}"|"") die "$(msg upgrade.recovery_failed)" ;;
+            esac
+            case "${AGENTTEAMS_DATA_DIR}" in
+                /*) die "$(msg install.reinstall.bind "${AGENTTEAMS_DATA_DIR}")" ;;
+            esac
+            local volumes=("${AGENTTEAMS_DATA_DIR}" "${DASHBOARD_VOLUME}" "${MANAGER_CONTAINER}-auth")
             echo ""
             echo -e "\033[33m$(msg install.reinstall.warn_stop)\033[0m"
             [ -n "${running_manager}" ] && echo -e "\033[33m   - ${running_manager} (manager)\033[0m"
@@ -2754,7 +2786,10 @@ step_existing() {
             done
             echo ""
             echo -e "\033[31m$(msg install.reinstall.warn_delete)\033[0m"
-            echo -e "\033[31m$(msg install.reinstall.warn_volume)\033[0m"
+            echo -e "\033[31m   - ${DASHBOARD_CONTAINER} (Dashboard)\033[0m"
+            for volume in "${volumes[@]}"; do
+                echo -e "\033[31m$(msg install.reinstall.warn_volume "${volume}")\033[0m"
+            done
             echo -e "\033[31m$(msg install.reinstall.warn_env "${existing_env}")\033[0m"
             echo -e "\033[31m$(msg install.reinstall.warn_workspace "${existing_workspace}")\033[0m"
             echo -e "\033[31m$(msg install.reinstall.warn_workers)\033[0m"
@@ -2770,6 +2805,10 @@ step_existing() {
                 die "$(msg install.reinstall.path_mismatch "${CONFIRM_PATH}" "${existing_workspace}")"
             fi
             log "$(msg install.reinstall.confirmed)"
+            if ${DOCKER_CMD} container inspect "${DASHBOARD_CONTAINER}" >/dev/null 2>&1; then
+                ${DOCKER_CMD} stop "${DASHBOARD_CONTAINER}" >/dev/null
+                ${DOCKER_CMD} rm "${DASHBOARD_CONTAINER}" >/dev/null
+            fi
             ${DOCKER_CMD} stop ${MANAGER_CONTAINER} >/dev/null 2>/dev/null || true
             ${DOCKER_CMD} rm ${MANAGER_CONTAINER} >/dev/null 2>/dev/null || true
             for w in $(${DOCKER_CMD} ps -a --format '{{.Names}}' | grep "^${WORKER_CONTAINER_PREFIX}" || true); do
@@ -2786,10 +2825,12 @@ step_existing() {
                 log "$(msg install.reinstall.removing_network)"
                 ${DOCKER_CMD} network rm ${DOCKER_NETWORK} 2>/dev/null || true
             fi
-            if ${DOCKER_CMD} volume ls -q | grep -q "^${DEFAULT_DATA_VOLUME}$"; then
-                log "$(msg install.reinstall.removing_volume)"
-                ${DOCKER_CMD} volume rm ${DEFAULT_DATA_VOLUME} 2>/dev/null || log "$(msg install.reinstall.warn_volume_fail)"
-            fi
+            for volume in "${volumes[@]}"; do
+                if ${DOCKER_CMD} volume inspect "${volume}" >/dev/null 2>&1; then
+                    log "$(msg install.reinstall.removing_volume "${volume}")"
+                    ${DOCKER_CMD} volume rm "${volume}" || die "$(msg install.reinstall.warn_volume_fail)"
+                fi
+            done
             if [ -d "${existing_workspace}" ]; then
                 log "$(msg install.reinstall.removing_workspace "${existing_workspace}")"
                 rm -rf "${existing_workspace}" || die "$(msg install.reinstall.failed_rm_workspace)"
@@ -2799,12 +2840,6 @@ step_existing() {
                 rm -f "${existing_env}"
             fi
             log "$(msg install.reinstall.cleanup_done)"
-            unset AGENTTEAMS_WORKSPACE_DIR
-            return 0
-            ;;
-        3|cancel|*)
-            log "$(msg install.existing.cancelled)"
-            exit 0
             ;;
     esac
 

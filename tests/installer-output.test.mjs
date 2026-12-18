@@ -14,6 +14,69 @@ function fn(name, source = bashSource) {
   return found[0];
 }
 const previewFn = (name) => fn(name, previewSource);
+
+test('Preview offers upgrade, clean reinstall and cancel only for existing interactive installs', (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-choice-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const run = (input, env = {}) => spawnSync('bash', ['-ec', `
+    ${previewFn('msg')}
+    ${previewFn('should_skip_step')}
+    ${previewFn('step_existing')}
+    ${previewFn('apply_existing_choice')}
+    log() { echo "$*"; }
+    die() { echo "$*"; exit 70; }
+    prepare_stale_config() { return 1; }
+    ${previewFn('load_upgrade_config')}
+    detect_installed_data_volume() { echo smoke-data; }
+    detect_installed_workspace() { echo "$HOME/workspace"; }
+    inherit_legacy_copaw_worker_image() { :; }
+    prepare_upgrade_dashboard() { :; }
+    mock_docker() {
+      case "$1" in
+        ps) echo smoke-manager ;;
+        inspect) echo controller:v1.2.9 ;;
+        volume) [ "$2" != rm ] || echo "removed $3" ;;
+        container|stop|rm|network) : ;;
+        *) exit 90 ;;
+      esac
+    }
+    DOCKER_CMD=mock_docker MANAGER_CONTAINER=smoke-manager WORKER_CONTAINER_PREFIX=smoke-worker-
+    DASHBOARD_VOLUME=smoke-dashboard-data DASHBOARD_CONTAINER=smoke-dashboard CONTROLLER_CONTAINER=smoke-controller
+    AGENTTEAMS_VERSION=v1.3.0 AGENTTEAMS_QUICKSTART=1 AGENTTEAMS_LANGUAGE=zh
+    if ! should_skip_step step_existing; then step_existing; fi
+    if [ -z "$AGENTTEAMS_UPGRADE" ] && [ -n "$AGENTTEAMS_ADMIN_PASSWORD" ]; then exit 91; fi
+    echo "continue:\${AGENTTEAMS_UPGRADE:-0}"
+  `], { input, encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: home, ...env } });
+
+  assert.equal(run('').stdout, 'continue:0\n');
+  fs.writeFileSync(path.join(home, 'smoke-manager.env'), `AGENTTEAMS_WORKSPACE_DIR=${home}/workspace
+AGENTTEAMS_MATRIX_APPSERVICE_ENABLED=false
+AGENTTEAMS_ADMIN_USER=a
+AGENTTEAMS_ADMIN_PASSWORD=b
+AGENTTEAMS_MANAGER_PASSWORD=c
+AGENTTEAMS_REGISTRATION_TOKEN=d
+AGENTTEAMS_MANAGER_GATEWAY_KEY=e
+AGENTTEAMS_MINIO_USER=f
+AGENTTEAMS_MINIO_PASSWORD=g
+  `);
+  const cancel = run('3\n');
+  assert.equal(cancel.status, 0, cancel.stderr);
+  assert.match(cancel.stdout, /检测到已有 Manager 安装\n\n选择操作:\n  1\) 就地升级.*\n  2\) 全新重装.*\n  3\) 取消/);
+  assert.match(cancel.stdout, /安装已取消/);
+  assert.doesNotMatch(cancel.stdout, /continue:|保留数据升级|执行全新重装/);
+  assert.match(run('1\ny\n').stdout, /v1\.2\.9 → v1\.3\.0[\s\S]*continue:1/);
+  assert.match(run('2\nwrong\n').stdout, /路径不匹配/);
+  assert.match(run('').stdout, /安装已取消/);
+  assert.match(run('wrong\n', { AGENTTEAMS_COMMAND: 'reinstall' }).stdout, /路径不匹配/);
+  assert.match(run('', { AGENTTEAMS_NON_INTERACTIVE: '1' }).stdout, /continue:1/);
+  const clean = run(`2\n${home}/workspace\n`);
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, /removed smoke-data\n/);
+  assert.match(clean.stdout, /removed smoke-dashboard-data\n/);
+  assert.match(clean.stdout, /removed smoke-manager-auth\n/);
+  assert.match(clean.stdout, /continue:0/);
+});
+
 const plain = (text) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
 
 for (const language of ['zh', 'en']) {
