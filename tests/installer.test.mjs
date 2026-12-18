@@ -232,3 +232,36 @@ test('image preflight reads platform fields supported by each engine', () => {
     }
   }
 });
+
+test('preview defaults to Flash and retains explicit models during upgrade', () => {
+  const preview = fs.readFileSync(new URL('../public/install-preview.sh', import.meta.url), 'utf8');
+  const step = shellFunction('step_llm', preview);
+  for (const language of ['zh', 'en']) {
+    for (const previous of ['', 'qwen3.6-plus', 'my-model']) {
+      const result = shell(`${step}
+        step_llm
+        echo "$AGENTTEAMS_DEFAULT_MODEL"`, {
+        AGENTTEAMS_NON_INTERACTIVE: '1', AGENTTEAMS_LANGUAGE: language, AGENTTEAMS_DEFAULT_MODEL: previous,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), previous || 'qwen3.8-flash');
+    }
+  }
+  for (const [language, access, previous, expected] of [
+    ['zh', '1', '', 'qwen3.8-flash'], ['en', '', '', 'qwen3.8-flash'],
+    ['zh', '2', '', 'qwen3.8-flash'], ['zh', '2', 'my-model', 'my-model'],
+    ['zh', '1', 'qwen3.6-plus', 'qwen3.6-plus'], ['en', '', 'qwen3.6-plus', 'qwen3.6-plus'],
+  ]) {
+    const result = shell(`${step}
+      log() { :; }
+      msg() { :; }
+      prompt_custom_model_params() { :; }
+      prompt() { return 1; }
+      step_llm <<< $'1\\n${access}\\n\\n'
+      echo "$AGENTTEAMS_DEFAULT_MODEL"`, {
+      AGENTTEAMS_LANGUAGE: language, AGENTTEAMS_UPGRADE: previous ? '1' : '0', AGENTTEAMS_DEFAULT_MODEL: previous,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), expected);
+  }
+});

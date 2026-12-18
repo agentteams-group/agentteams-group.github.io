@@ -25,7 +25,7 @@
 # Environment variables (for automation):
 #   AGENTTEAMS_NON_INTERACTIVE    Skip all prompts, use defaults  (default: 0)
 #   AGENTTEAMS_LLM_PROVIDER      LLM provider       (default: openai-compat for zh non-interactive Token Plan; qwen for en)
-#   AGENTTEAMS_DEFAULT_MODEL      Default model       (default: qwen3.6-plus for zh Token Plan and en non-interactive)
+#   AGENTTEAMS_DEFAULT_MODEL      Default model       (default: qwen3.8-flash for zh Token Plan and en non-interactive)
 #   AGENTTEAMS_OPENAI_BASE_URL    OpenAI-compatible base URL (default for zh non-interactive: Alibaba Token Plan endpoint)
 #   AGENTTEAMS_HIGRESS_ADAPTER_MODE Higress adapter mode (default: direct; external preserves the configured Gateway URL)
 #   AGENTTEAMS_AI_GATEWAY_URL     Higress Gateway data-plane URL for Manager and Worker model requests
@@ -882,16 +882,18 @@ msg() {
         "llm.alibaba.model.invalid.en") text="Invalid choice: %s (please enter 1, 2, or 3)" ;;
         "llm.codingplan.models_title.zh") text="选择通义 Token 套餐默认模型:" ;;
         "llm.codingplan.models_title.en") text="Select Qwen Cloud default model:" ;;
-        "llm.codingplan.model.qwen36plus.zh") text="  1) qwen3.6-plus  - 千问 3.6（推荐）" ;;
-        "llm.codingplan.model.qwen36plus.en") text="  1) qwen3.6-plus  - Qwen 3.6 (recommended)" ;;
+        "llm.codingplan.model.qwen38flash.zh") text="  1) qwen3.8-flash  - 千问 3.8 Flash（推荐）" ;;
+        "llm.codingplan.model.qwen36plus.zh") text="  5) qwen3.6-plus  - 千问 3.6" ;;
+        "llm.codingplan.model.qwen38flash.en") text="  1) qwen3.8-flash  - Qwen 3.8 Flash (recommended)" ;;
+        "llm.codingplan.model.qwen36plus.en") text="  5) qwen3.6-plus  - Qwen 3.6" ;;
         "llm.codingplan.model.glm5.zh") text="  2) glm-5.2  - 智谱 GLM-5.2（编程推荐）" ;;
         "llm.codingplan.model.glm5.en") text="  2) glm-5.2  - Zhipu GLM-5.2 (recommended for coding)" ;;
         "llm.codingplan.model.kimi.zh") text="  3) kimi-k2.5  - Moonshot Kimi K2.5" ;;
         "llm.codingplan.model.kimi.en") text="  3) kimi-k2.5  - Moonshot Kimi K2.5" ;;
         "llm.codingplan.model.minimax.zh") text="  4) MiniMax-M2.5  - MiniMax M2.5" ;;
         "llm.codingplan.model.minimax.en") text="  4) MiniMax-M2.5  - MiniMax M2.5" ;;
-        "llm.codingplan.model.select.zh") text="选择模型 [1/2/3/4]" ;;
-        "llm.codingplan.model.select.en") text="Select model [1/2/3/4]" ;;
+        "llm.codingplan.model.select.zh") text="选择模型 [1/2/3/4/5]" ;;
+        "llm.codingplan.model.select.en") text="Select model [1/2/3/4/5]" ;;
         "llm.provider.selected_tokenplan.zh") text="  提供商: 阿里云通义 Token 套餐（兼容模式）" ;;
         "llm.provider.selected_tokenplan.en") text="  Provider: Alibaba Cloud Token Plan (compatible mode)" ;;
         "llm.provider.selected_codingplan.zh") text="  提供商: 阿里云通义 Token 套餐（alibaba-cloud）" ;;
@@ -1834,7 +1836,7 @@ resolve_embedded_image() {
 # ============================================================
 # Known models list — used to detect custom models during install
 # ============================================================
-KNOWN_MODELS="gpt-5.4 gpt-5.3-codex gpt-5-mini gpt-5-nano claude-opus-4-6 claude-sonnet-4-6 claude-haiku-4-5 qwen3.6-plus qwen3.5-plus deepseek-chat deepseek-reasoner kimi-k2.5 glm-5.2 glm-5 MiniMax-M2.7 MiniMax-M2.7-highspeed MiniMax-M2.5"
+KNOWN_MODELS="gpt-5.4 gpt-5.3-codex gpt-5-mini gpt-5-nano claude-opus-4-6 claude-sonnet-4-6 claude-haiku-4-5 qwen3.8-flash qwen3.6-plus qwen3.5-plus deepseek-chat deepseek-reasoner kimi-k2.5 glm-5.2 glm-5 MiniMax-M2.7 MiniMax-M2.7-highspeed MiniMax-M2.5"
 
 is_known_model() {
     local model="$1"
@@ -2849,11 +2851,11 @@ step_llm() {
     if [ "${AGENTTEAMS_NON_INTERACTIVE}" = "1" ] || [ "${AGENTTEAMS_QUICKSTART}" = "1" ]; then
         if [ "${AGENTTEAMS_LANGUAGE}" = "zh" ]; then
             AGENTTEAMS_LLM_PROVIDER="${AGENTTEAMS_LLM_PROVIDER:-openai-compat}"
-            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
+            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.8-flash}"
             AGENTTEAMS_OPENAI_BASE_URL="${AGENTTEAMS_OPENAI_BASE_URL:-https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}"
         else
             AGENTTEAMS_LLM_PROVIDER="${AGENTTEAMS_LLM_PROVIDER:-qwen}"
-            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
+            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.8-flash}"
             AGENTTEAMS_OPENAI_BASE_URL="${AGENTTEAMS_OPENAI_BASE_URL:-}"
         fi
         AGENTTEAMS_LLM_API_KEY="${AGENTTEAMS_LLM_API_KEY:-}"
@@ -2908,17 +2910,19 @@ step_llm() {
                 ALIBABA_ACCESS="tokenplan"
                 echo ""
                 echo "$(msg llm.codingplan.models_title)"
-                echo "$(msg llm.codingplan.model.qwen36plus)"
+                echo "$(msg llm.codingplan.model.qwen38flash)"
                 echo "$(msg llm.codingplan.model.glm5)"
                 echo "$(msg llm.codingplan.model.kimi)"
                 echo "$(msg llm.codingplan.model.minimax)"
+                echo "$(msg llm.codingplan.model.qwen36plus)"
                 echo ""
                 local CODINGPLAN_MODEL_CHOICE
                 # If upgrade with loaded model, show current as default
                 if [ "${AGENTTEAMS_UPGRADE}" = "1" ] && [ -n "${AGENTTEAMS_DEFAULT_MODEL}" ]; then
                     local _model_default
                     case "${AGENTTEAMS_DEFAULT_MODEL}" in
-                        qwen3.6-plus) _model_default="1" ;;
+                        qwen3.8-flash) _model_default="1" ;;
+                        qwen3.6-plus) _model_default="5" ;;
                         glm-5|glm-5.2) _model_default="2" ;;
                         kimi-k2.5)    _model_default="3" ;;
                         MiniMax-M2.5) _model_default="4" ;;
@@ -2935,11 +2939,12 @@ step_llm() {
                 fi
                 if [ "${CODINGPLAN_MODEL_CHOICE}" = "b" ]; then STEP_RESULT="back"; return 0; fi
                 case "${CODINGPLAN_MODEL_CHOICE}" in
-                    1|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                    1|qwen3.8-flash) AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
+                    5|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
                     2|glm-5|glm-5.2) AGENTTEAMS_DEFAULT_MODEL="glm-5.2" ;;
                     3|kimi-k2.5)    AGENTTEAMS_DEFAULT_MODEL="kimi-k2.5" ;;
                     4|MiniMax-M2.5) AGENTTEAMS_DEFAULT_MODEL="MiniMax-M2.5" ;;
-                    *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                    *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
                 esac
                 log "$(msg llm.provider.selected_codingplan)"
                 log "$(msg llm.model.label "${AGENTTEAMS_DEFAULT_MODEL}")"
@@ -2979,17 +2984,19 @@ step_llm() {
                         AGENTTEAMS_OPENAI_BASE_URL="https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
                         echo ""
                         echo "$(msg llm.codingplan.models_title)"
-                        echo "$(msg llm.codingplan.model.qwen36plus)"
+                        echo "$(msg llm.codingplan.model.qwen38flash)"
                         echo "$(msg llm.codingplan.model.glm5)"
                         echo "$(msg llm.codingplan.model.kimi)"
                         echo "$(msg llm.codingplan.model.minimax)"
+                        echo "$(msg llm.codingplan.model.qwen36plus)"
                         echo ""
                         local CODINGPLAN_MODEL_CHOICE
                         # If upgrade with loaded model, show current as default
                         if [ "${AGENTTEAMS_UPGRADE}" = "1" ] && [ -n "${AGENTTEAMS_DEFAULT_MODEL}" ]; then
                             local _model_default
                             case "${AGENTTEAMS_DEFAULT_MODEL}" in
-                                qwen3.6-plus) _model_default="1" ;;
+                                qwen3.8-flash) _model_default="1" ;;
+                                qwen3.6-plus) _model_default="5" ;;
                                 glm-5|glm-5.2) _model_default="2" ;;
                                 kimi-k2.5)    _model_default="3" ;;
                                 MiniMax-M2.5) _model_default="4" ;;
@@ -3006,11 +3013,12 @@ step_llm() {
                         fi
                         if [ "${CODINGPLAN_MODEL_CHOICE}" = "b" ]; then STEP_RESULT="back"; return 0; fi
                         case "${CODINGPLAN_MODEL_CHOICE}" in
-                            1|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                            1|qwen3.8-flash) AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
+                            5|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
                             2|glm-5|glm-5.2) AGENTTEAMS_DEFAULT_MODEL="glm-5.2" ;;
                             3|kimi-k2.5)    AGENTTEAMS_DEFAULT_MODEL="kimi-k2.5" ;;
                             4|MiniMax-M2.5) AGENTTEAMS_DEFAULT_MODEL="MiniMax-M2.5" ;;
-                            *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                            *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
                         esac
                         log "$(msg llm.provider.selected_tokenplan)"
                         log "$(msg llm.model.label "${AGENTTEAMS_DEFAULT_MODEL}")"
@@ -3020,13 +3028,13 @@ step_llm() {
                         AGENTTEAMS_LLM_PROVIDER="qwen"
                         AGENTTEAMS_OPENAI_BASE_URL=""
                         echo ""
+                        local bailian_default="qwen3.8-flash"
                         if [ "${AGENTTEAMS_UPGRADE}" = "1" ] && [ -n "${AGENTTEAMS_DEFAULT_MODEL}" ]; then
-                            read -e -p "$(msg llm.qwen.model_prompt) [${AGENTTEAMS_DEFAULT_MODEL}]: " AGENTTEAMS_DEFAULT_MODEL
-                        else
-                            read -e -p "$(msg llm.qwen.model_prompt) [qwen3.6-plus]: " AGENTTEAMS_DEFAULT_MODEL
+                            bailian_default="${AGENTTEAMS_DEFAULT_MODEL}"
                         fi
+                        read -e -p "$(msg llm.qwen.model_prompt) [${bailian_default}]: " AGENTTEAMS_DEFAULT_MODEL
                         if [ "${AGENTTEAMS_DEFAULT_MODEL}" = "b" ]; then STEP_RESULT="back"; return 0; fi
-                        AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
+                        AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-$bailian_default}"
                         log "$(msg llm.provider.selected_qwen)"
                         log "$(msg llm.model.label "${AGENTTEAMS_DEFAULT_MODEL}")"
                         prompt_custom_model_params "${AGENTTEAMS_DEFAULT_MODEL}" || return 0
