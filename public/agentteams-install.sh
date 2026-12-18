@@ -622,6 +622,8 @@ msg() {
         "output.ports_gateway.en") text="Gateway" ;;
         "install.model_later.zh") text="模型尚未配置。启动后可在 Dashboard 中配置 API Key。" ;;
         "install.model_later.en") text="No model configured yet. Add your API key in Dashboard after startup." ;;
+        "upgrade.unknown_version.zh") text="原版本未知" ;;
+        "upgrade.unknown_version.en") text="Previous version unknown" ;;
         "upgrade.summary.zh") text="保留数据升级：%s → %s。保留账号、模型配置、聊天记录和工作空间；核心服务将短暂中断。" ;;
         "upgrade.summary.en") text="Upgrade with data preserved: %s → %s. Accounts, model settings, messages and workspaces are retained; core services will briefly restart." ;;
         "upgrade.confirm.zh") text="继续升级？[Y/n]" ;;
@@ -2755,6 +2757,7 @@ apply_existing_choice() {
             local current_image
             current_image=$(${DOCKER_CMD} inspect ${CONTROLLER_CONTAINER} --format '{{.Config.Image}}' 2>/dev/null || true)
             [ -n "${current_image}" ] || current_image=$(${DOCKER_CMD} inspect ${MANAGER_CONTAINER} --format '{{.Config.Image}}' 2>/dev/null || true)
+            [ -n "${current_image}" ] || current_image=$(msg upgrade.unknown_version)
             log "$(msg upgrade.summary "${current_image##*:}" "${AGENTTEAMS_VERSION}")"
             if [ "${AGENTTEAMS_NON_INTERACTIVE}" != "1" ]; then
                 local confirm
