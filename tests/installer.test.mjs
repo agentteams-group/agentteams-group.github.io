@@ -101,6 +101,20 @@ test('Preview Bash pipe accepts a version option and retains the pin when going 
   checkVersionOption(t, preview);
 });
 
+test('Dashboard unified entry accepts an unprefixed Core version in each Bash installer', () => {
+  for (const file of ['install.sh', 'agentteams-install.sh', 'install-preview.sh']) {
+    const installer = fs.readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+    const result = shell(`
+      ${shellFunction('_normalize_version', installer)}
+      ${shellFunction('_ver_lt', installer)}
+      ${shellFunction('configure_unified_entry_version', installer)}
+      error() { printf '%s\\n' "$*" >&2; }
+      AGENTTEAMS_VERSION=1.3.0 AGENTTEAMS_UNIFIED_ENTRY=1 configure_unified_entry_version
+    `);
+    assert.equal(result.status, 0, `${file}: ${result.stderr}`);
+  }
+});
+
 test('missing pinned embedded image stops instead of pulling latest', () => {
   const result = shell(`${prelude}
     AGENTTEAMS_AUTO_VERSION=0
