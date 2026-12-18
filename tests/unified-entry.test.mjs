@@ -78,7 +78,7 @@ test('PowerShell upgrades prior default unified images while retaining the entry
     }
     $script:AGENTTEAMS_REGISTRY='test'; $script:InstallEnvKeys=@{}; $script:AGENTTEAMS_VERSION='v1.2.8'
     $script:AGENTTEAMS_UPGRADE=$true; $env:AGENTTEAMS_UNIFIED_ENTRY='1'
-    foreach($prior in @('v1.4.1','v1.4.2','v1.4.3')) {
+    foreach($prior in @('v1.4.1','v1.4.2','v1.4.3','v1.4.4')) {
       $script:config=@{DASHBOARD='1'; DASHBOARD_VERSION=$prior; DASHBOARD_IMAGE="test/agentteams/agentteams-dashboard:$prior-unified"}
       Prepare-UpgradeDashboard; Initialize-UnifiedEntry
       if($script:config.DASHBOARD_IMAGE -ne 'test/agentteams/agentteams-dashboard:${dashboardVersion}-unified'){throw 'Prior unified default was left behind'}

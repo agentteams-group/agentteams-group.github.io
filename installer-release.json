@@ -1,14 +1,14 @@
 {
-  "version": "v1.2.9",
+  "version": "v1.3.0",
   "repository": "agentscope-ai/AgentTeams",
-  "commit": "cc02c2a1d5da436ef2c4266b51b7a8fc19fa046d",
-  "publishedAt": "2026-11-29T19:16:36Z",
+  "commit": "7b4a2486a52637b8a3800c09c3499d7aa642952c",
+  "publishedAt": "2026-12-17T18:33:11Z",
   "sourceURL": "https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install.sh",
-  "sha256": "1214ca5f1ffa99df25efee3badca56581e27c0216d554212a0ae61afbc5e8ff5",
+  "sha256": "34e147781f9fe20c6005b0ad4ecd191f5b40d93303b339d8f8030b23e665b691",
   "licenseSha256": "a86f8b59d8c5b7b5d94bf5b4926a6a7c0df20e6255569528ed45f0f3732ee9fd",
   "powershell": {
     "sourceURL": "https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install.ps1",
-    "sha256": "d7e371556b9eee268d95135d60918c6e0e30b0e310930d1d1dbbae3073002531"
+    "sha256": "f23fbae9974b78d256ec7b1d2d1e7b914246a1ac7a07453ea6af8e5c5f913dd5"
   },
   "maintainedIn": "agentteams-group/agentteams-group.github.io",
   "importedFrom": {
