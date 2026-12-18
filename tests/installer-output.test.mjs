@@ -34,7 +34,7 @@ test('Preview offers upgrade, clean reinstall and cancel only for existing inter
     mock_docker() {
       case "$1" in
         ps) echo smoke-manager ;;
-        inspect) echo controller:v1.2.9 ;;
+        inspect) [ -z "$MISSING_CONTAINER" ] || return 1; echo controller:v1.2.9 ;;
         volume) [ "$2" != rm ] || echo "removed $3" ;;
         container|stop|rm|network) : ;;
         *) exit 90 ;;
@@ -65,6 +65,7 @@ AGENTTEAMS_MINIO_PASSWORD=g
   assert.match(cancel.stdout, /安装已取消/);
   assert.doesNotMatch(cancel.stdout, /continue:|保留数据升级|执行全新重装/);
   assert.match(run('1\ny\n').stdout, /v1\.2\.9 → v1\.3\.0[\s\S]*continue:1/);
+  assert.match(run('1\ny\n', { MISSING_CONTAINER: '1' }).stdout, /原版本未知 → v1\.3\.0[\s\S]*continue:1/);
   assert.match(run('2\nwrong\n').stdout, /路径不匹配/);
   assert.match(run('').stdout, /安装已取消/);
   assert.match(run('wrong\n', { AGENTTEAMS_COMMAND: 'reinstall' }).stdout, /路径不匹配/);

@@ -1,5 +1,5 @@
 #!/bin/bash
-# AgentTeams website stable installer: v1.2.9
+# AgentTeams website stable installer: v1.3.0
 # Maintained in: https://github.com/agentteams-group/agentteams-group.github.io/blob/main/public/install.sh
 # Originally imported from: https://github.com/agentscope-ai/AgentTeams/blob/d9d39d8ec7caf1f98bfd6c801bf43dd477aa1208/install/agentteams-install.sh
 # Modified: support interactive pipe installs and Podman platform checks; pin the default release and stop on missing versioned embedded images.
@@ -25,7 +25,7 @@
 # Environment variables (for automation):
 #   AGENTTEAMS_NON_INTERACTIVE    Skip all prompts, use defaults  (default: 0)
 #   AGENTTEAMS_LLM_PROVIDER      LLM provider       (default: openai-compat for zh non-interactive Token Plan; qwen for en)
-#   AGENTTEAMS_DEFAULT_MODEL      Default model       (default: qwen3.6-plus for zh Token Plan and en non-interactive)
+#   AGENTTEAMS_DEFAULT_MODEL      Default model       (default: qwen3.8-flash for zh Token Plan and en non-interactive)
 #   AGENTTEAMS_OPENAI_BASE_URL    OpenAI-compatible base URL (default for zh non-interactive: Alibaba Token Plan endpoint)
 #   AGENTTEAMS_HIGRESS_ADAPTER_MODE Higress adapter mode (default: direct; external preserves the configured Gateway URL)
 #   AGENTTEAMS_AI_GATEWAY_URL     Higress Gateway data-plane URL for Manager and Worker model requests
@@ -79,9 +79,10 @@
 #   AGENTTEAMS_PORT_MANAGER_CONSOLE  Host port for Manager console (default: 18888)
 #   AGENTTEAMS_WORKER_IDLE_TIMEOUT  Worker idle timeout in minutes (default: 720, i.e. 12 hours)
 #   AGENTTEAMS_DASHBOARD              Install agentteams-dashboard management UI (default: 1)
-#   AGENTTEAMS_DASHBOARD_VERSION      Dashboard version (default: v1.4.4, independent of AgentTeams version)
+#   AGENTTEAMS_DASHBOARD_VERSION      Dashboard version (default: v1.4.5, independent of AgentTeams version)
 #   AGENTTEAMS_PORT_DASHBOARD         Dashboard host port (default: 13000)
 #   AGENTTEAMS_UNIFIED_ENTRY          Single entry (0/1); Core 1.2.8+ fresh installs default 1, upgrades keep the saved choice
+#   AGENTTEAMS_PORT_HTTPS             Optional HTTPS port for the unified entry, configure the certificate in Dashboard
 #   AGENTTEAMS_ENTRY_EXTERNAL_URL     Public URL for the unified entry (optional)
 #   AGENTTEAMS_DASHBOARD_IMAGE        Override dashboard image (default: <registry>/agentteams/agentteams-dashboard:<DASHBOARD_VERSION>)
 #   AGENTTEAMS_AI_GATEWAY_ADMIN_URL   Higress Console URL for shared auth (auto-detected)
@@ -141,7 +142,7 @@ resolve_resource_names() {
 }
 resolve_resource_names
 AGENTTEAMS_VERSION="${INSTALL_VERSION_OVERRIDE:-${AGENTTEAMS_VERSION:-}}"
-AGENTTEAMS_KNOWN_STABLE_VERSION="v1.2.9"   # fallback if GitHub API is unreachable
+AGENTTEAMS_KNOWN_STABLE_VERSION="v1.3.0"   # fallback if GitHub API is unreachable
 AGENTTEAMS_FALLBACK_VERSION="${AGENTTEAMS_KNOWN_STABLE_VERSION}"
 AGENTTEAMS_AUTO_VERSION=0
 if [ -z "${AGENTTEAMS_VERSION}" ]; then
@@ -621,6 +622,8 @@ msg() {
         "output.ports_gateway.en") text="Gateway" ;;
         "install.model_later.zh") text="模型尚未配置。启动后可在 Dashboard 中配置 API Key。" ;;
         "install.model_later.en") text="No model configured yet. Add your API key in Dashboard after startup." ;;
+        "upgrade.unknown_version.zh") text="原版本未知" ;;
+        "upgrade.unknown_version.en") text="Previous version unknown" ;;
         "upgrade.summary.zh") text="保留数据升级：%s → %s。保留账号、模型配置、聊天记录和工作空间；核心服务将短暂中断。" ;;
         "upgrade.summary.en") text="Upgrade with data preserved: %s → %s. Accounts, model settings, messages and workspaces are retained; core services will briefly restart." ;;
         "upgrade.confirm.zh") text="继续升级？[Y/n]" ;;
@@ -727,8 +730,8 @@ msg() {
         "install.version.invalid.zh") text="无效选择，使用最新稳定版 (%s)" ;;
         "install.version.invalid.en") text="Invalid choice, defaulting to latest stable version (%s)" ;;
         # --- Existing installation detected ---
-        "install.existing.detected.zh") text="检测到已有 Manager 安装（env 文件: %s）" ;;
-        "install.existing.detected.en") text="Existing Manager installation detected (env file: %s)" ;;
+        "install.existing.detected.zh") text="检测到已有 Manager 安装" ;;
+        "install.existing.detected.en") text="Existing Manager installation detected" ;;
         "install.existing.choose.zh") text="选择操作:" ;;
         "install.existing.choose.en") text="Choose an action:" ;;
         "install.existing.upgrade.zh") text="  1) 就地升级（保留数据、工作空间、env 文件）" ;;
@@ -760,12 +763,14 @@ msg() {
         # --- Clean reinstall messages ---
         "install.reinstall.performing.zh") text="执行全新重装..." ;;
         "install.reinstall.performing.en") text="Performing clean reinstall..." ;;
+        "install.reinstall.bind.zh") text="数据目录 %s 是主机挂载目录，不能自动清空。已取消重装。" ;;
+        "install.reinstall.bind.en") text="Data directory %s is a host bind mount and cannot be erased automatically. Reinstall cancelled." ;;
         "install.reinstall.warn_stop.zh") text="⚠️  以下运行中的容器将被停止:" ;;
         "install.reinstall.warn_stop.en") text="⚠️  The following running containers will be stopped:" ;;
         "install.reinstall.warn_delete.zh") text="⚠️  警告: 以下内容将被删除:" ;;
         "install.reinstall.warn_delete.en") text="⚠️  WARNING: This will DELETE the following:" ;;
-        "install.reinstall.warn_volume.zh") text="   - Docker 卷: ${DEFAULT_DATA_VOLUME}" ;;
-        "install.reinstall.warn_volume.en") text="   - Docker volume: ${DEFAULT_DATA_VOLUME}" ;;
+        "install.reinstall.warn_volume.zh") text="   - Docker 卷: %s" ;;
+        "install.reinstall.warn_volume.en") text="   - Docker volume: %s" ;;
         "install.reinstall.warn_env.zh") text="   - Env 文件: %s" ;;
         "install.reinstall.warn_env.en") text="   - Env file: %s" ;;
         "install.reinstall.warn_workspace.zh") text="   - Manager 工作空间: %s" ;;
@@ -786,8 +791,8 @@ msg() {
         "install.reinstall.confirmed.en") text="Confirmed. Cleaning up..." ;;
         "install.reinstall.removed_worker.zh") text="  已移除 worker: %s" ;;
         "install.reinstall.removed_worker.en") text="  Removed worker: %s" ;;
-        "install.reinstall.removing_volume.zh") text="正在移除 Docker 卷: ${DEFAULT_DATA_VOLUME}" ;;
-        "install.reinstall.removing_volume.en") text="Removing Docker volume: ${DEFAULT_DATA_VOLUME}" ;;
+        "install.reinstall.removing_volume.zh") text="正在移除 Docker 卷: %s" ;;
+        "install.reinstall.removing_volume.en") text="Removing Docker volume: %s" ;;
         "install.reinstall.warn_volume_fail.zh") text="  警告: 无法移除卷（可能有引用）" ;;
         "install.reinstall.warn_volume_fail.en") text="  Warning: Could not remove volume (may have references)" ;;
         "install.reinstall.removing_proxy.zh") text="正在移除 Docker API 代理容器: ${CONTROLLER_CONTAINER}" ;;
@@ -879,16 +884,18 @@ msg() {
         "llm.alibaba.model.invalid.en") text="Invalid choice: %s (please enter 1, 2, or 3)" ;;
         "llm.codingplan.models_title.zh") text="选择通义 Token 套餐默认模型:" ;;
         "llm.codingplan.models_title.en") text="Select Qwen Cloud default model:" ;;
-        "llm.codingplan.model.qwen36plus.zh") text="  1) qwen3.6-plus  - 千问 3.6（推荐）" ;;
-        "llm.codingplan.model.qwen36plus.en") text="  1) qwen3.6-plus  - Qwen 3.6 (recommended)" ;;
+        "llm.codingplan.model.qwen38flash.zh") text="  1) qwen3.8-flash  - 千问 3.8 Flash（推荐）" ;;
+        "llm.codingplan.model.qwen36plus.zh") text="  5) qwen3.6-plus  - 千问 3.6" ;;
+        "llm.codingplan.model.qwen38flash.en") text="  1) qwen3.8-flash  - Qwen 3.8 Flash (recommended)" ;;
+        "llm.codingplan.model.qwen36plus.en") text="  5) qwen3.6-plus  - Qwen 3.6" ;;
         "llm.codingplan.model.glm5.zh") text="  2) glm-5.2  - 智谱 GLM-5.2（编程推荐）" ;;
         "llm.codingplan.model.glm5.en") text="  2) glm-5.2  - Zhipu GLM-5.2 (recommended for coding)" ;;
         "llm.codingplan.model.kimi.zh") text="  3) kimi-k2.5  - Moonshot Kimi K2.5" ;;
         "llm.codingplan.model.kimi.en") text="  3) kimi-k2.5  - Moonshot Kimi K2.5" ;;
         "llm.codingplan.model.minimax.zh") text="  4) MiniMax-M2.5  - MiniMax M2.5" ;;
         "llm.codingplan.model.minimax.en") text="  4) MiniMax-M2.5  - MiniMax M2.5" ;;
-        "llm.codingplan.model.select.zh") text="选择模型 [1/2/3/4]" ;;
-        "llm.codingplan.model.select.en") text="Select model [1/2/3/4]" ;;
+        "llm.codingplan.model.select.zh") text="选择模型 [1/2/3/4/5]" ;;
+        "llm.codingplan.model.select.en") text="Select model [1/2/3/4/5]" ;;
         "llm.provider.selected_tokenplan.zh") text="  提供商: 阿里云通义 Token 套餐（兼容模式）" ;;
         "llm.provider.selected_tokenplan.en") text="  Provider: Alibaba Cloud Token Plan (compatible mode)" ;;
         "llm.provider.selected_codingplan.zh") text="  提供商: 阿里云通义 Token 套餐（alibaba-cloud）" ;;
@@ -1700,7 +1707,7 @@ _check_version_images() {
         resolve_image_tags
         local images=("${EMBEDDED_IMAGE}" "$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = "1" ]; then
-            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}")
+            images+=("${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}}")
         fi
         print_image_plan "${images[@]}"
         for image in "${images[@]}"; do
@@ -1831,7 +1838,7 @@ resolve_embedded_image() {
 # ============================================================
 # Known models list — used to detect custom models during install
 # ============================================================
-KNOWN_MODELS="gpt-5.4 gpt-5.3-codex gpt-5-mini gpt-5-nano claude-opus-4-6 claude-sonnet-4-6 claude-haiku-4-5 qwen3.6-plus qwen3.5-plus deepseek-chat deepseek-reasoner kimi-k2.5 glm-5.2 glm-5 MiniMax-M2.7 MiniMax-M2.7-highspeed MiniMax-M2.5"
+KNOWN_MODELS="gpt-5.4 gpt-5.3-codex gpt-5-mini gpt-5-nano claude-opus-4-6 claude-sonnet-4-6 claude-haiku-4-5 qwen3.8-flash qwen3.6-plus qwen3.5-plus deepseek-chat deepseek-reasoner kimi-k2.5 glm-5.2 glm-5 MiniMax-M2.7 MiniMax-M2.7-highspeed MiniMax-M2.5"
 
 is_known_model() {
     local model="$1"
@@ -2031,6 +2038,7 @@ load_current_params_from_env() {
         [ -z "${AGENTTEAMS_PORT_DASHBOARD:+x}" ] && AGENTTEAMS_PORT_DASHBOARD="$(grep '^AGENTTEAMS_PORT_DASHBOARD=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_DASHBOARD_IMAGE:+x}" ] && AGENTTEAMS_DASHBOARD_IMAGE="$(grep '^AGENTTEAMS_DASHBOARD_IMAGE=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_UNIFIED_ENTRY:+x}" ] && AGENTTEAMS_UNIFIED_ENTRY="$(grep '^AGENTTEAMS_UNIFIED_ENTRY=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
+        [ -z "${AGENTTEAMS_PORT_HTTPS+x}" ] && AGENTTEAMS_PORT_HTTPS="$(grep '^AGENTTEAMS_PORT_HTTPS=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_ENTRY_EXTERNAL_URL:+x}" ] && AGENTTEAMS_ENTRY_EXTERNAL_URL="$(grep '^AGENTTEAMS_ENTRY_EXTERNAL_URL=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${DASHBOARD_SESSION_SECRET:+x}" ] && DASHBOARD_SESSION_SECRET="$(grep '^DASHBOARD_SESSION_SECRET=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
         [ -z "${AGENTTEAMS_AI_GATEWAY_ADMIN_URL:+x}" ] && AGENTTEAMS_AI_GATEWAY_ADMIN_URL="$(grep '^AGENTTEAMS_AI_GATEWAY_ADMIN_URL=' "${env_file}" 2>/dev/null | cut -d= -f2- | tr -d '\r')"
@@ -2585,9 +2593,9 @@ prepare_upgrade_dashboard() {
     # Recognize versions shipped as installer defaults. Custom images/tags and
     # caller-specified versions remain pinned, including newer release tags.
     case "${old_version}" in
-        ''|v1.2.4|v1.3.1|v1.4.0|v1.4.1|v1.4.2|v1.4.3)
+        ''|v1.2.4|v1.3.1|v1.4.0|v1.4.1|v1.4.2|v1.4.3|v1.4.4)
             if [ -z "${old_image}" ] || [ "${old_image}" = "${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${old_version}" ] || [ "${old_image}" = "${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${old_version}-unified" ]; then
-                AGENTTEAMS_DASHBOARD_VERSION=v1.4.4
+                AGENTTEAMS_DASHBOARD_VERSION=v1.4.5
                 AGENTTEAMS_DASHBOARD_IMAGE="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}"
             fi
             ;;
@@ -2676,8 +2684,33 @@ prepare_stale_config() {
 
 step_existing() {
     local existing_env="${AGENTTEAMS_ENV_FILE:-${HOME}/${MANAGER_CONTAINER}.env}"
-    log "$(msg install.existing.detected "${existing_env}")"
+    log "$(msg install.existing.detected)"
     if prepare_stale_config "${existing_env}"; then return 0; fi
+    local UPGRADE_CHOICE=1
+    if [ "${AGENTTEAMS_COMMAND:-manager}" = reinstall ]; then
+        UPGRADE_CHOICE=2
+    elif [ "${AGENTTEAMS_NON_INTERACTIVE}" != "1" ]; then
+        echo ""
+        echo "$(msg install.existing.choose)"
+        echo "$(msg install.existing.upgrade)"
+        echo "$(msg install.existing.reinstall)"
+        echo "$(msg install.existing.cancel)"
+        echo ""
+        read -r -p "$(msg install.existing.prompt): " UPGRADE_CHOICE || UPGRADE_CHOICE=3
+    fi
+    case "${UPGRADE_CHOICE}" in
+        1|'') apply_existing_choice "${existing_env}" 1 ;;
+        2)
+            # Keep old credentials and image pins out of the fresh installation.
+            ( apply_existing_choice "${existing_env}" 2 )
+            unset AGENTTEAMS_RECOVERED_CONFIG
+            ;;
+        *) log "$(msg install.existing.cancelled)"; exit 0 ;;
+    esac
+}
+
+apply_existing_choice() {
+    local existing_env="$1"
     local running_manager="" running_workers="" existing_workers=""
     if ${DOCKER_CMD} ps --format '{{.Names}}' | grep -q "^${MANAGER_CONTAINER}$"; then
         running_manager="${MANAGER_CONTAINER}"
@@ -2715,10 +2748,8 @@ step_existing() {
         /*) [ -d "${AGENTTEAMS_DATA_DIR}" ] || die "$(msg upgrade.recovery_failed)" ;;
         *) ${DOCKER_CMD} volume inspect "${AGENTTEAMS_DATA_DIR}" >/dev/null 2>&1 || die "$(msg upgrade.recovery_failed)" ;;
     esac
-    local UPGRADE_CHOICE=upgrade
-    [ "${AGENTTEAMS_COMMAND:-manager}" != reinstall ] || UPGRADE_CHOICE=reinstall
-    case "${UPGRADE_CHOICE}" in
-        upgrade)
+    case "$2" in
+        1)
             AGENTTEAMS_UPGRADE=1
             AGENTTEAMS_UPGRADE_KEEP_ALL=1
             inherit_legacy_copaw_worker_image "${existing_env}"
@@ -2726,6 +2757,7 @@ step_existing() {
             local current_image
             current_image=$(${DOCKER_CMD} inspect ${CONTROLLER_CONTAINER} --format '{{.Config.Image}}' 2>/dev/null || true)
             [ -n "${current_image}" ] || current_image=$(${DOCKER_CMD} inspect ${MANAGER_CONTAINER} --format '{{.Config.Image}}' 2>/dev/null || true)
+            [ -n "${current_image}" ] || current_image=$(msg upgrade.unknown_version)
             log "$(msg upgrade.summary "${current_image##*:}" "${AGENTTEAMS_VERSION}")"
             if [ "${AGENTTEAMS_NON_INTERACTIVE}" != "1" ]; then
                 local confirm
@@ -2737,13 +2769,20 @@ step_existing() {
             fi
             UPGRADE_EXISTING_WORKERS="${existing_workers}"
             ;;
-        2|reinstall)
+        2)
             log "$(msg install.reinstall.performing)"
-            local existing_workspace=""
-            if [ -f "${existing_env}" ]; then
-                existing_workspace=$(grep '^AGENTTEAMS_WORKSPACE_DIR=' "${existing_env}" 2>/dev/null | cut -d= -f2-)
+            local existing_workspace volume
+            existing_workspace=$(detect_installed_workspace)
+            if [ -z "${existing_workspace}" ] && [ -f "${existing_env}" ]; then
+                existing_workspace=$(sed -n 's/^AGENTTEAMS_WORKSPACE_DIR=//p' "${existing_env}" | tr -d '\r' | tail -1)
             fi
-            [ -z "${existing_workspace}" ] && existing_workspace="${HOME}/${MANAGER_CONTAINER}"
+            case "${existing_workspace}" in
+                /|"${HOME}"|"") die "$(msg upgrade.recovery_failed)" ;;
+            esac
+            case "${AGENTTEAMS_DATA_DIR}" in
+                /*) die "$(msg install.reinstall.bind "${AGENTTEAMS_DATA_DIR}")" ;;
+            esac
+            local volumes=("${AGENTTEAMS_DATA_DIR}" "${DASHBOARD_VOLUME}" "${MANAGER_CONTAINER}-auth")
             echo ""
             echo -e "\033[33m$(msg install.reinstall.warn_stop)\033[0m"
             [ -n "${running_manager}" ] && echo -e "\033[33m   - ${running_manager} (manager)\033[0m"
@@ -2752,7 +2791,10 @@ step_existing() {
             done
             echo ""
             echo -e "\033[31m$(msg install.reinstall.warn_delete)\033[0m"
-            echo -e "\033[31m$(msg install.reinstall.warn_volume)\033[0m"
+            echo -e "\033[31m   - ${DASHBOARD_CONTAINER} (Dashboard)\033[0m"
+            for volume in "${volumes[@]}"; do
+                echo -e "\033[31m$(msg install.reinstall.warn_volume "${volume}")\033[0m"
+            done
             echo -e "\033[31m$(msg install.reinstall.warn_env "${existing_env}")\033[0m"
             echo -e "\033[31m$(msg install.reinstall.warn_workspace "${existing_workspace}")\033[0m"
             echo -e "\033[31m$(msg install.reinstall.warn_workers)\033[0m"
@@ -2768,6 +2810,10 @@ step_existing() {
                 die "$(msg install.reinstall.path_mismatch "${CONFIRM_PATH}" "${existing_workspace}")"
             fi
             log "$(msg install.reinstall.confirmed)"
+            if ${DOCKER_CMD} container inspect "${DASHBOARD_CONTAINER}" >/dev/null 2>&1; then
+                ${DOCKER_CMD} stop "${DASHBOARD_CONTAINER}" >/dev/null
+                ${DOCKER_CMD} rm "${DASHBOARD_CONTAINER}" >/dev/null
+            fi
             ${DOCKER_CMD} stop ${MANAGER_CONTAINER} >/dev/null 2>/dev/null || true
             ${DOCKER_CMD} rm ${MANAGER_CONTAINER} >/dev/null 2>/dev/null || true
             for w in $(${DOCKER_CMD} ps -a --format '{{.Names}}' | grep "^${WORKER_CONTAINER_PREFIX}" || true); do
@@ -2784,10 +2830,12 @@ step_existing() {
                 log "$(msg install.reinstall.removing_network)"
                 ${DOCKER_CMD} network rm ${DOCKER_NETWORK} 2>/dev/null || true
             fi
-            if ${DOCKER_CMD} volume ls -q | grep -q "^${DEFAULT_DATA_VOLUME}$"; then
-                log "$(msg install.reinstall.removing_volume)"
-                ${DOCKER_CMD} volume rm ${DEFAULT_DATA_VOLUME} 2>/dev/null || log "$(msg install.reinstall.warn_volume_fail)"
-            fi
+            for volume in "${volumes[@]}"; do
+                if ${DOCKER_CMD} volume inspect "${volume}" >/dev/null 2>&1; then
+                    log "$(msg install.reinstall.removing_volume "${volume}")"
+                    ${DOCKER_CMD} volume rm "${volume}" || die "$(msg install.reinstall.warn_volume_fail)"
+                fi
+            done
             if [ -d "${existing_workspace}" ]; then
                 log "$(msg install.reinstall.removing_workspace "${existing_workspace}")"
                 rm -rf "${existing_workspace}" || die "$(msg install.reinstall.failed_rm_workspace)"
@@ -2797,12 +2845,6 @@ step_existing() {
                 rm -f "${existing_env}"
             fi
             log "$(msg install.reinstall.cleanup_done)"
-            unset AGENTTEAMS_WORKSPACE_DIR
-            return 0
-            ;;
-        3|cancel|*)
-            log "$(msg install.existing.cancelled)"
-            exit 0
             ;;
     esac
 
@@ -2812,11 +2854,11 @@ step_llm() {
     if [ "${AGENTTEAMS_NON_INTERACTIVE}" = "1" ] || [ "${AGENTTEAMS_QUICKSTART}" = "1" ]; then
         if [ "${AGENTTEAMS_LANGUAGE}" = "zh" ]; then
             AGENTTEAMS_LLM_PROVIDER="${AGENTTEAMS_LLM_PROVIDER:-openai-compat}"
-            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
+            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.8-flash}"
             AGENTTEAMS_OPENAI_BASE_URL="${AGENTTEAMS_OPENAI_BASE_URL:-https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}"
         else
             AGENTTEAMS_LLM_PROVIDER="${AGENTTEAMS_LLM_PROVIDER:-qwen}"
-            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
+            AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.8-flash}"
             AGENTTEAMS_OPENAI_BASE_URL="${AGENTTEAMS_OPENAI_BASE_URL:-}"
         fi
         AGENTTEAMS_LLM_API_KEY="${AGENTTEAMS_LLM_API_KEY:-}"
@@ -2871,17 +2913,19 @@ step_llm() {
                 ALIBABA_ACCESS="tokenplan"
                 echo ""
                 echo "$(msg llm.codingplan.models_title)"
-                echo "$(msg llm.codingplan.model.qwen36plus)"
+                echo "$(msg llm.codingplan.model.qwen38flash)"
                 echo "$(msg llm.codingplan.model.glm5)"
                 echo "$(msg llm.codingplan.model.kimi)"
                 echo "$(msg llm.codingplan.model.minimax)"
+                echo "$(msg llm.codingplan.model.qwen36plus)"
                 echo ""
                 local CODINGPLAN_MODEL_CHOICE
                 # If upgrade with loaded model, show current as default
                 if [ "${AGENTTEAMS_UPGRADE}" = "1" ] && [ -n "${AGENTTEAMS_DEFAULT_MODEL}" ]; then
                     local _model_default
                     case "${AGENTTEAMS_DEFAULT_MODEL}" in
-                        qwen3.6-plus) _model_default="1" ;;
+                        qwen3.8-flash) _model_default="1" ;;
+                        qwen3.6-plus) _model_default="5" ;;
                         glm-5|glm-5.2) _model_default="2" ;;
                         kimi-k2.5)    _model_default="3" ;;
                         MiniMax-M2.5) _model_default="4" ;;
@@ -2898,11 +2942,12 @@ step_llm() {
                 fi
                 if [ "${CODINGPLAN_MODEL_CHOICE}" = "b" ]; then STEP_RESULT="back"; return 0; fi
                 case "${CODINGPLAN_MODEL_CHOICE}" in
-                    1|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                    1|qwen3.8-flash) AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
+                    5|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
                     2|glm-5|glm-5.2) AGENTTEAMS_DEFAULT_MODEL="glm-5.2" ;;
                     3|kimi-k2.5)    AGENTTEAMS_DEFAULT_MODEL="kimi-k2.5" ;;
                     4|MiniMax-M2.5) AGENTTEAMS_DEFAULT_MODEL="MiniMax-M2.5" ;;
-                    *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                    *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
                 esac
                 log "$(msg llm.provider.selected_codingplan)"
                 log "$(msg llm.model.label "${AGENTTEAMS_DEFAULT_MODEL}")"
@@ -2942,17 +2987,19 @@ step_llm() {
                         AGENTTEAMS_OPENAI_BASE_URL="https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
                         echo ""
                         echo "$(msg llm.codingplan.models_title)"
-                        echo "$(msg llm.codingplan.model.qwen36plus)"
+                        echo "$(msg llm.codingplan.model.qwen38flash)"
                         echo "$(msg llm.codingplan.model.glm5)"
                         echo "$(msg llm.codingplan.model.kimi)"
                         echo "$(msg llm.codingplan.model.minimax)"
+                        echo "$(msg llm.codingplan.model.qwen36plus)"
                         echo ""
                         local CODINGPLAN_MODEL_CHOICE
                         # If upgrade with loaded model, show current as default
                         if [ "${AGENTTEAMS_UPGRADE}" = "1" ] && [ -n "${AGENTTEAMS_DEFAULT_MODEL}" ]; then
                             local _model_default
                             case "${AGENTTEAMS_DEFAULT_MODEL}" in
-                                qwen3.6-plus) _model_default="1" ;;
+                                qwen3.8-flash) _model_default="1" ;;
+                                qwen3.6-plus) _model_default="5" ;;
                                 glm-5|glm-5.2) _model_default="2" ;;
                                 kimi-k2.5)    _model_default="3" ;;
                                 MiniMax-M2.5) _model_default="4" ;;
@@ -2969,11 +3016,12 @@ step_llm() {
                         fi
                         if [ "${CODINGPLAN_MODEL_CHOICE}" = "b" ]; then STEP_RESULT="back"; return 0; fi
                         case "${CODINGPLAN_MODEL_CHOICE}" in
-                            1|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                            1|qwen3.8-flash) AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
+                            5|qwen3.6-plus) AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
                             2|glm-5|glm-5.2) AGENTTEAMS_DEFAULT_MODEL="glm-5.2" ;;
                             3|kimi-k2.5)    AGENTTEAMS_DEFAULT_MODEL="kimi-k2.5" ;;
                             4|MiniMax-M2.5) AGENTTEAMS_DEFAULT_MODEL="MiniMax-M2.5" ;;
-                            *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.6-plus" ;;
+                            *)              AGENTTEAMS_DEFAULT_MODEL="qwen3.8-flash" ;;
                         esac
                         log "$(msg llm.provider.selected_tokenplan)"
                         log "$(msg llm.model.label "${AGENTTEAMS_DEFAULT_MODEL}")"
@@ -2983,13 +3031,13 @@ step_llm() {
                         AGENTTEAMS_LLM_PROVIDER="qwen"
                         AGENTTEAMS_OPENAI_BASE_URL=""
                         echo ""
+                        local bailian_default="qwen3.8-flash"
                         if [ "${AGENTTEAMS_UPGRADE}" = "1" ] && [ -n "${AGENTTEAMS_DEFAULT_MODEL}" ]; then
-                            read -e -p "$(msg llm.qwen.model_prompt) [${AGENTTEAMS_DEFAULT_MODEL}]: " AGENTTEAMS_DEFAULT_MODEL
-                        else
-                            read -e -p "$(msg llm.qwen.model_prompt) [qwen3.6-plus]: " AGENTTEAMS_DEFAULT_MODEL
+                            bailian_default="${AGENTTEAMS_DEFAULT_MODEL}"
                         fi
+                        read -e -p "$(msg llm.qwen.model_prompt) [${bailian_default}]: " AGENTTEAMS_DEFAULT_MODEL
                         if [ "${AGENTTEAMS_DEFAULT_MODEL}" = "b" ]; then STEP_RESULT="back"; return 0; fi
-                        AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-qwen3.6-plus}"
+                        AGENTTEAMS_DEFAULT_MODEL="${AGENTTEAMS_DEFAULT_MODEL:-$bailian_default}"
                         log "$(msg llm.provider.selected_qwen)"
                         log "$(msg llm.model.label "${AGENTTEAMS_DEFAULT_MODEL}")"
                         prompt_custom_model_params "${AGENTTEAMS_DEFAULT_MODEL}" || return 0
@@ -3386,7 +3434,7 @@ step_workspace() {
 
 step_dashboard() {
     AGENTTEAMS_DASHBOARD="${AGENTTEAMS_DASHBOARD:-1}"
-    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
     AGENTTEAMS_PORT_DASHBOARD="${AGENTTEAMS_PORT_DASHBOARD:-13000}"
     AGENTTEAMS_HIGRESS_ADAPTER_MODE="${AGENTTEAMS_HIGRESS_ADAPTER_MODE:-direct}"
     AGENTTEAMS_AI_GATEWAY_URL="${AGENTTEAMS_AI_GATEWAY_URL:-}"
@@ -4019,6 +4067,13 @@ configure_unified_entry_version() {
     local default="${supported}"
     [ "${AGENTTEAMS_UPGRADE:-0}" != "1" ] || default=0
     AGENTTEAMS_UNIFIED_ENTRY="${AGENTTEAMS_UNIFIED_ENTRY:-${default}}"
+    if [ -n "${AGENTTEAMS_PORT_HTTPS:-}" ]; then
+        if [ "${AGENTTEAMS_UNIFIED_ENTRY}" != 1 ] || ! [[ "$AGENTTEAMS_PORT_HTTPS" =~ ^[1-9][0-9]{0,4}$ ]] ||
+            [ "$AGENTTEAMS_PORT_HTTPS" -gt 65535 ] || [ "$AGENTTEAMS_PORT_HTTPS" = "${AGENTTEAMS_PORT_GATEWAY:-18080}" ]; then
+            echo "AGENTTEAMS_PORT_HTTPS requires a distinct port (1-65535) and unified entry." >&2
+            exit 1
+        fi
+    fi
     if [ "${AGENTTEAMS_UNIFIED_ENTRY}" = "1" ] && [ "${supported}" != "1" ]; then
         error 'Unified entry requires AgentTeams 1.2.8 or later. Existing services have not been stopped.'
         return 1
@@ -4027,7 +4082,7 @@ configure_unified_entry_version() {
 
 # The installer owns these backends; both new installs and upgrades use the same names.
 prepare_unified_entry() {
-    local root_image="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+    local root_image="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
     case "${AGENTTEAMS_DASHBOARD_IMAGE:-}" in
         ""|"${root_image}"|"${root_image}-unified")
             AGENTTEAMS_DASHBOARD_IMAGE="${root_image}"
@@ -4067,7 +4122,12 @@ check_unified_entry_images() {
     [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ] || return 0
     [ "${AGENTTEAMS_USE_EMBEDDED:-0}" = "1" ] || { error 'Unified entry requires the embedded Controller.'; return 1; }
     local supported
-    supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "${EMBEDDED_IMAGE}")
+    if [ -n "${1:-}" ]; then
+        # A running Controller can outlive its locally cached image.
+        supported=$(${DOCKER_CMD} container inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "$1")
+    else
+        supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.unified-entry"}}' "${EMBEDDED_IMAGE}")
+    fi
     [ "${supported}" = "1" ] || { error 'This Controller image does not support unified entry. Existing services have not been stopped.'; return 1; }
     if [ "${AGENTTEAMS_DASHBOARD:-0}" = "1" ]; then
         supported=$(${DOCKER_CMD} image inspect --format '{{index .Config.Labels "io.agentteams.dashboard-base-path"}}' "${AGENTTEAMS_DASHBOARD_IMAGE}")
@@ -4109,6 +4169,10 @@ run_dashboard_volume_command() {
     shift 2
     image=$(${DOCKER_CMD} container inspect --format '{{.Image}}' "${controller}") || return 1
     [ -n "${image}" ] || return 1
+    if ! ${DOCKER_CMD} image inspect "${image}" >/dev/null 2>&1; then
+        # The old image may have been pruned. Use the local Dashboard being installed.
+        image=$(${DOCKER_CMD} image inspect --format '{{.Id}}' "${AGENTTEAMS_DASHBOARD_IMAGE}") || return 1
+    fi
     ${DOCKER_CMD} run --rm --pull=never --user 0:0 --entrypoint /bin/sh "$@" "${image}" -c "${command}"
 }
 
@@ -4136,7 +4200,7 @@ _start_dashboard() {
     fi
 
     AGENTTEAMS_PORT_DASHBOARD="${AGENTTEAMS_PORT_DASHBOARD:-13000}"
-    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+    AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
     prepare_unified_entry
     AGENTTEAMS_DASHBOARD_IMAGE="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}}"
 
@@ -4845,7 +4909,7 @@ install_manager() {
     local _selected_manager_image _dashboard_image _image_count
     _selected_manager_image="$(manager_image_for_runtime "${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}")"
     if [ "${AGENTTEAMS_AUTO_VERSION:-0}" != 1 ]; then
-        _dashboard_image="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}}"
+        _dashboard_image="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}}"
         local _planned_images=("${EMBEDDED_IMAGE}" "${_selected_manager_image}")
         if [ "${AGENTTEAMS_DASHBOARD:-1}" = 1 ]; then
             _planned_images+=("${_dashboard_image}")
@@ -4889,6 +4953,7 @@ AGENTTEAMS_LANGUAGE=${AGENTTEAMS_LANGUAGE}
 AGENTTEAMS_RESOURCE_PREFIX=${AGENTTEAMS_RESOURCE_PREFIX}
 AGENTTEAMS_UNIFIED_ENTRY=${AGENTTEAMS_UNIFIED_ENTRY:-0}
 AGENTTEAMS_ENTRY_EXTERNAL_URL=${AGENTTEAMS_ENTRY_EXTERNAL_URL:-}
+AGENTTEAMS_PORT_HTTPS=${AGENTTEAMS_PORT_HTTPS:-}
 
 # LLM
 AGENTTEAMS_LLM_PROVIDER=${AGENTTEAMS_LLM_PROVIDER}
@@ -5009,7 +5074,7 @@ AGENTTEAMS_HOST_SHARE_DIR=${AGENTTEAMS_HOST_SHARE_DIR:-}
 
 # agentteams-dashboard (management UI)
 AGENTTEAMS_DASHBOARD=${AGENTTEAMS_DASHBOARD:-1}
-AGENTTEAMS_DASHBOARD_VERSION=${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}
+AGENTTEAMS_DASHBOARD_VERSION=${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}
 AGENTTEAMS_PORT_DASHBOARD=${AGENTTEAMS_PORT_DASHBOARD:-13000}
 AGENTTEAMS_DASHBOARD_IMAGE=${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}}
 DASHBOARD_SESSION_SECRET=${DASHBOARD_SESSION_SECRET:-}
@@ -5288,6 +5353,7 @@ CREDEOF
         if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ] && [ "${_ctrl_env_prefix}" = "AGENTTEAMS_" ]; then
             _ctrl_env_args+=(
                 -e "${_ctrl_env_prefix}UNIFIED_ENTRY_ENABLED=true"
+                -e "AGENTTEAMS_PORT_HTTPS=${AGENTTEAMS_PORT_HTTPS:-}"
                 -e "${_ctrl_env_prefix}ENTRY_INTERNAL_URL=http://127.0.0.1:${AGENTTEAMS_PORT_GATEWAY}"
                 -e "${_ctrl_env_prefix}ENTRY_EXTERNAL_URL=${AGENTTEAMS_ENTRY_EXTERNAL_URL:-}"
                 -e "${_ctrl_env_prefix}DASHBOARD_URL=${AGENTTEAMS_DASHBOARD_URL:-}"
@@ -5400,6 +5466,9 @@ CREDEOF
         fi
 
         local _entry_port_args=(-p "${_port_prefix}${AGENTTEAMS_PORT_GATEWAY}:8080")
+        if [ -n "${AGENTTEAMS_PORT_HTTPS:-}" ]; then
+            _entry_port_args+=(-p "${_port_prefix}${AGENTTEAMS_PORT_HTTPS}:19443")
+        fi
         if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" != "1" ]; then
             _entry_port_args+=(-p "${_port_prefix}${AGENTTEAMS_PORT_CONSOLE}:8001" -p "${_port_prefix}${AGENTTEAMS_PORT_ELEMENT_WEB:-18088}:8088")
         fi
@@ -6007,14 +6076,14 @@ case "${1:-}" in
         check_container_runtime
         load_current_params_from_env
         AGENTTEAMS_DASHBOARD="${AGENTTEAMS_DASHBOARD:-1}"
-        AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.4}"
+        AGENTTEAMS_DASHBOARD_VERSION="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.5}"
         AGENTTEAMS_PORT_DASHBOARD="${AGENTTEAMS_PORT_DASHBOARD:-13000}"
         AGENTTEAMS_DASHBOARD_IMAGE="${AGENTTEAMS_DASHBOARD_IMAGE:-${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION}}"
         AGENTTEAMS_USE_EMBEDDED=1
         AGENTTEAMS_UPGRADE=1
         configure_unified_entry_version || exit 1
         prepare_unified_entry
-        check_unified_entry_images || exit 1
+        check_unified_entry_images "${CONTROLLER_CONTAINER}" || exit 1
         _start_dashboard
         ;;
     uninstall)
