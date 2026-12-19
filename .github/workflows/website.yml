@@ -43,9 +43,9 @@ jobs:
           cd downloads/v0.0.1
           gh release download v0.0.1 --repo agentteams-group/agentteams-app-client --pattern 'AgentTeams-v0.0.1-*' --clobber
           sha256sum -c - <<'SHA256'
-          10f95990c33e56be740f59273226359de610b99051d56c460181e2e067596e3f  AgentTeams-v0.0.1-android.apk
-          4f6b7e04cb15976d9e9b7c78e2b391e2d8d5b0f4a2070f802c8c1f76164af7ea  AgentTeams-v0.0.1-ios-unsigned.ipa
-          6febb3993aa9da59d759475b8e83bd35a2ad52fb17422166d56a22ed6c1a4f9b  AgentTeams-v0.0.1-macos.dmg
+          4835d4f2bb470b1203b5df0010a81c1fd5421e67197c8e8ffe9d539299c757ba  AgentTeams-v0.0.1-android.apk
+          e15ea9e81c2185160d6537381767479832a4d42b55f5177895055245b3670ebb  AgentTeams-v0.0.1-ios-unsigned.ipa
+          d5dd4c5496d31a4fa1c5167a820af14df624c182920295ac1198fc83bd5f95ef  AgentTeams-v0.0.1-macos.dmg
           SHA256
       - run: npm run build
       - run: npm run deploy:plan
