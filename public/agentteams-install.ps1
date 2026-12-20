@@ -50,6 +50,7 @@
 #   AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE Override Codex worker image
 #   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
 #   AGENTTEAMS_PORT_GATEWAY       Host port for Higress gateway (default: 18080)
+#   AGENTTEAMS_PORT_HTTPS         Optional unified HTTPS host port (e.g. 8443). Configure the certificate in Dashboard.
 #   AGENTTEAMS_PORT_CONSOLE       Host port for Higress console (default: 18001)
 #   AGENTTEAMS_PORT_ELEMENT_WEB   Host port for Element Web direct access (default: 18088)
 
@@ -196,6 +197,9 @@ function Show-InstallSummary {
         }
     }
     Write-Log ""
+    if ($script:config.PORT_HTTPS -and $script:AGENTTEAMS_DASHBOARD_READY) {
+        Write-Log (Get-Msg 'output.https_setup' -f $script:config.PORT_HTTPS, $script:config.PORT_GATEWAY)
+    }
     if ($script:AGENTTEAMS_ENV_FILE) { Write-Log (Get-Msg 'success.config_file' -f $script:AGENTTEAMS_ENV_FILE) }
     if ($script:AGENTTEAMS_LOG_FILE) { Write-Log (Get-Msg 'output.log_file' -f $script:AGENTTEAMS_LOG_FILE) }
 }
@@ -372,6 +376,7 @@ $script:Messages = @{
     "output.next_model" = @{ zh = "请登录 Dashboard，检查模型配置后再开始对话。"; en = "Sign in to Dashboard and check your model settings before starting a conversation." }
     "output.next_ready" = @{ zh = "请登录上方界面开始使用。"; en = "Sign in at the URL above to get started." }
     "output.local_only" = @{ zh = "访问范围：仅本机"; en = "Access: localhost only" }
+    "output.https_setup" = @{ zh = "已映射 HTTPS 端口 {0}。请在本机打开 http://127.0.0.1:{1}/dashboard/，进入「设置 → 连接 → 局域网连接」配置证书。"; en = "HTTPS port {0} mapped. Open http://127.0.0.1:{1}/dashboard/ on this computer and configure a certificate in Settings > Connection > LAN." }
     "output.lan_enabled" = @{ zh = "访问范围：已允许局域网访问"; en = "Access: LAN access enabled" }
     "output.lan_dashboard" = @{ zh = "局域网 Dashboard：{0}"; en = "LAN Dashboard: {0}" }
     "output.mobile_server" = @{ zh = "手机 IM 客户端的 Matrix 服务地址：{0}"; en = "Matrix server for mobile IM clients: {0}" }
@@ -1263,6 +1268,7 @@ AGENTTEAMS_ADMIN_PASSWORD=$($Config.ADMIN_PASSWORD)
 # Ports
 AGENTTEAMS_LOCAL_ONLY=$($Config.LOCAL_ONLY)
 AGENTTEAMS_PORT_GATEWAY=$($Config.PORT_GATEWAY)
+AGENTTEAMS_PORT_HTTPS=$($Config.PORT_HTTPS)
 AGENTTEAMS_PORT_CONSOLE=$($Config.PORT_CONSOLE)
 AGENTTEAMS_PORT_ELEMENT_WEB=$($Config.PORT_ELEMENT_WEB)
 AGENTTEAMS_PORT_MANAGER_CONSOLE=$($Config.PORT_MANAGER_CONSOLE)
@@ -1475,7 +1481,7 @@ function Load-CurrentParamsFromEnv {
     if (Test-Path $envFile) {
         $content = Get-Content $envFile
         $content | ForEach-Object {
-            if ($_ -match '^AGENTTEAMS_(DASHBOARD|DASHBOARD_VERSION|DASHBOARD_IMAGE|PORT_DASHBOARD|UNIFIED_ENTRY|ENTRY_EXTERNAL_URL)=(.*)$') {
+            if ($_ -match '^AGENTTEAMS_(DASHBOARD|DASHBOARD_VERSION|DASHBOARD_IMAGE|PORT_DASHBOARD|UNIFIED_ENTRY|PORT_HTTPS|ENTRY_EXTERNAL_URL)=(.*)$') {
                 $script:config[$Matches[1]] = $Matches[2].Trim()
             }
             if ($_ -match "^AGENTTEAMS_LLM_PROVIDER=(.*)$") {
@@ -3646,6 +3652,9 @@ function Install-Manager {
         # since the manager console is now spawned inside its own container by the
         # controller (port mapping is handled there).
         $ctrlArgs += @("-p", "${portPrefix}$($config.PORT_GATEWAY):8080")
+        if ($config.PORT_HTTPS) {
+            $ctrlArgs += @('-e', "AGENTTEAMS_PORT_HTTPS=$($config.PORT_HTTPS)", '-p', "${portPrefix}$($config.PORT_HTTPS):19443")
+        }
         if ($config.UNIFIED_ENTRY -ne '1') {
             $ctrlArgs += @("-p", "${portPrefix}$($config.PORT_CONSOLE):8001")
             $ctrlArgs += @("-p", "${portPrefix}$($config.PORT_ELEMENT_WEB):8088")
@@ -4032,6 +4041,17 @@ function Initialize-UnifiedEntry {
     if (-not $choice) { $choice = if ($supported -and -not $script:AGENTTEAMS_UPGRADE) { '1' } else { '0' } }
     if ($choice -eq '1' -and -not $supported) { throw 'Unified entry requires Core 1.2.8 or later; existing services have not been stopped.' }
     $script:config.UNIFIED_ENTRY = $choice
+    # Keep HTTPS opt-in, including upgrades which skip the network prompts.
+    if ($null -ne $env:AGENTTEAMS_PORT_HTTPS) { $script:config.PORT_HTTPS = $env:AGENTTEAMS_PORT_HTTPS }
+    $httpsPort = $script:config.PORT_HTTPS
+    if ($httpsPort) {
+        if ($choice -ne '1' -or [version]$match.Groups[1].Value -lt [version]'1.3.0') {
+            Write-Error 'AGENTTEAMS_PORT_HTTPS requires unified entry and Core 1.3.0 or later.'
+        }
+        if ($httpsPort -notmatch '^[1-9][0-9]{0,4}\z' -or [int]$httpsPort -gt 65535 -or [int]$httpsPort -eq $script:config.PORT_GATEWAY) {
+            Write-Error 'AGENTTEAMS_PORT_HTTPS must be a port from 1 to 65535 different from AGENTTEAMS_PORT_GATEWAY.'
+        }
+    }
     if ($env:AGENTTEAMS_ENTRY_EXTERNAL_URL) { $script:config.ENTRY_EXTERNAL_URL = $env:AGENTTEAMS_ENTRY_EXTERNAL_URL }
     $rootImage = "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:$($script:config.DASHBOARD_VERSION)"
     if (-not $script:config.DASHBOARD_IMAGE -or $script:config.DASHBOARD_IMAGE -in @($rootImage, "$rootImage-unified")) {

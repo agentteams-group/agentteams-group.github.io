@@ -9,7 +9,7 @@ Workspaces can be reached over a local network, through Cloudflare Tunnel or thr
 
 Reserve a stable address for the host, for example `192.168.1.20`. Make sure devices can reach each other. Guest Wi-Fi may isolate clients. Each device’s localhost points to itself.
 
-With a compatible preview installer, enable the unified gateway and select an available port before installation. Restrict access to the trusted network.
+Before running the installer, enable the unified gateway and select an available port. Restrict access to the trusted network. On macOS and Linux, use the following commands.
 
 ```bash
 export AGENTTEAMS_UNIFIED_ENTRY=1
@@ -17,7 +17,15 @@ export AGENTTEAMS_LOCAL_ONLY=0
 export AGENTTEAMS_PORT_HTTPS=8443
 ```
 
-IP certificates and QR setup require matching preview components. If available, open Settings → Connection on the host, enter its LAN IP and configure a certificate covering that IP. Verify the certificate fingerprint on each client. Otherwise use an existing trusted HTTPS gateway.
+On Windows, set these variables in PowerShell before running the [Windows installer](/docs/en/deploy/windows/). For an existing installation, run the upgrade from the original environment and keep the data directory. External access also exposes the original HTTP port. Configure the firewall first or keep `AGENTTEAMS_LOCAL_ONLY=1` for local testing.
+
+```powershell
+$env:AGENTTEAMS_UNIFIED_ENTRY = "1"
+$env:AGENTTEAMS_LOCAL_ONLY = "0"
+$env:AGENTTEAMS_PORT_HTTPS = "8443"
+```
+
+IP certificates and QR setup require matching components. If available, open Settings → Connection on the host, enter its LAN IP and configure a certificate covering that IP. Verify the certificate fingerprint on each client. Otherwise use an existing trusted HTTPS gateway.
 
 Open `https://192.168.1.20:8443/dashboard/` in a browser. Use `https://192.168.1.20:8443` in the app. A QR code fills the address only. Recheck the certificate when the host IP changes.
 
