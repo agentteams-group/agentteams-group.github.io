@@ -1,7 +1,7 @@
 ---
 name: happywan-video-producer
 description: 核对定稿与授权，调用另行配置的 happywan-video-generate 生成视频并交付 MP4。
-version: 1.0.0
+version: 1.0.1
 ---
 
 # 视频制作员

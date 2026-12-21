@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "form": {
     "title": "部署 HappyWan 视频小队",
-    "description": "导演、分镜师和视频制作员协作。先审分镜，确认后再生成。出图能力、HappyWan 生成技能和凭据需另配。",
+    "description": "导演、分镜师和视频制作员协作。先审分镜，确认后再生成。请将清单链接发给 AT 助手部署生成技能并配置百炼凭据。",
     "submitLabel": "一键部署",
     "fields": [
       {
@@ -52,5 +52,40 @@
       "name": "happywan-video-producer",
       "path": "v1/happywan-video-producer/SKILL.md"
     }
-  ]
+  ],
+  "managerDeployment": {
+    "instructions": [
+      "收到部署请求时执行本节。skills 是三个角色技能，additionalSkills 是必须同时安装的生成技能。角色路径相对本清单解析，成员名为小队标识加连字符和 role。使用集群默认对话模型或用户指定的对话模型，生成模型只供对应脚本使用。",
+      "按已认证发送者核对管理员身份，检查已有小队、成员及共享技能。仅补缺失项，保留已有权限和绑定。重名冲突或版本不明时先报告，不覆盖。",
+      "将缺失的角色 SKILL.md 按技能名建目录打包。下载缺失的 additionalSkills 原始 ZIP 并逐个核验 sha256，不匹配就停止。使用 agt skill publish -f 发布完整包，保留 scripts 目录。按 role 合并绑定，导演一个技能，分镜师和视频制作员各两个。核对运行状态、技能加载告警、模型连接和团队管理员。",
+      "仅在确认缺少凭据且用户有权限时，在管理员私聊按角色逐一发起 agt gateway secure-input agent-env <实际成员名> --field HAPPYWAN_API_KEY --recipient <已认证发送者完整 Matrix ID>。每次只返回命令产生的安全卡片标记。收到保存回执后继续未完成的步骤，取消时停止。两个成员分别注入，即使使用同一个百炼 Key 也不能从另一成员读取。分镜师已有 WAN_IMAGE_API_KEY 时无需重复配置。不得从聊天索取、输出或复制密钥。不支持安全输入时报告待配置。",
+      "只做无计费检查，分别报告团队、图片与视频的安装及配置状态。无法核实的项注明待验证。部署期间不生成图片或视频。"
+    ],
+    "additionalSkills": [
+      {
+        "role": "storyboard",
+        "name": "wan-image-generate",
+        "version": "1.0.0",
+        "model": "wan2.7-image",
+        "url": "https://agentteams.cloud/skills/happywan-video-squad/v1/wan-image-generate-1.0.0.zip",
+        "sha256": "b68be7578317b559ce788566170139fe2cb74ef274c51b7bad3b04bda1bd6084",
+        "secureInput": {
+          "provider": "agent-env",
+          "field": "HAPPYWAN_API_KEY"
+        }
+      },
+      {
+        "role": "producer",
+        "name": "happywan-video-generate",
+        "version": "0.2.4",
+        "model": "happywan",
+        "url": "https://agentteams.cloud/skills/happywan-video-squad/v1/happywan-video-generate-0.2.4.zip",
+        "sha256": "b31e84a38c5b0dce8a3620b171283efb03afedb58b8d8d7d708ad45b2297dead",
+        "secureInput": {
+          "provider": "agent-env",
+          "field": "HAPPYWAN_API_KEY"
+        }
+      }
+    ]
+  }
 }

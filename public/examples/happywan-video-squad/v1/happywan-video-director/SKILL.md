@@ -1,7 +1,7 @@
 ---
 name: happywan-video-director
 description: 接收视频需求，组织分镜评审，在用户确认当前版后安排制作并回传成片。
-version: 1.0.0
+version: 1.0.1
 ---
 
 # 视频导演

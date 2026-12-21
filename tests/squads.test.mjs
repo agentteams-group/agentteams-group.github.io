@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import test from 'node:test';
@@ -62,5 +63,20 @@ test('HappyWan uses its official team name and ships three role skills', () => {
     const skill = read(id + '/' + path);
     assert.ok(skill.startsWith('---\nname: ' + name + '\n'));
     assert.ok(skill.includes('\nversion: ' + manifest.version + '\n---'));
+  }
+});
+
+test('HappyWan Manager instructions pin both generation archives to the right Workers', () => {
+  const base = new URL('../public/examples/happywan-video-squad/', import.meta.url);
+  const { managerDeployment } = JSON.parse(readFileSync(new URL('manifest.json', base), 'utf8'));
+  const extras = managerDeployment.additionalSkills;
+  assert.deepEqual(extras.map(s => [s.role, s.name]), [
+    ['storyboard', 'wan-image-generate'], ['producer', 'happywan-video-generate'],
+  ]);
+  for (const skill of extras) {
+    const path = 'v1/' + skill.name + '-' + skill.version + '.zip';
+    assert.equal(skill.url, 'https://agentteams.cloud/skills/happywan-video-squad/' + path);
+    assert.equal(createHash('sha256').update(readFileSync(new URL(path, base))).digest('hex'), skill.sha256);
+    assert.deepEqual(skill.secureInput, { provider: 'agent-env', field: 'HAPPYWAN_API_KEY' });
   }
 });

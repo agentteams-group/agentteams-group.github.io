@@ -1,7 +1,7 @@
 ---
 name: happywan-video-storyboard
 description: 把视频需求整理成可评审的编号分镜和视频提示词。
-version: 1.0.0
+version: 1.0.1
 ---
 
 # 分镜师
