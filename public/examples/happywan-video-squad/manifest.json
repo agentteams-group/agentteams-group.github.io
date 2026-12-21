@@ -1,0 +1,56 @@
+{
+  "version": "1.0.0",
+  "form": {
+    "title": "部署 HappyWan 视频小队",
+    "description": "导演、分镜师和视频制作员协作。先审分镜，确认后再生成。出图能力、HappyWan 生成技能和凭据需另配。",
+    "submitLabel": "一键部署",
+    "fields": [
+      {
+        "key": "name",
+        "label": "小队标识"
+      },
+      {
+        "key": "model",
+        "label": "统一对话模型（选填）"
+      }
+    ]
+  },
+  "team": {
+    "name": "happywan"
+  },
+  "agents": [
+    {
+      "role": "leader",
+      "runtime": "codex",
+      "title": "视频导演"
+    },
+    {
+      "role": "storyboard",
+      "runtime": "codex",
+      "title": "分镜师"
+    },
+    {
+      "role": "producer",
+      "runtime": "codex",
+      "title": "视频制作员"
+    }
+  ],
+  "mcps": [],
+  "skills": [
+    {
+      "role": "leader",
+      "name": "happywan-video-director",
+      "path": "v1/happywan-video-director/SKILL.md"
+    },
+    {
+      "role": "storyboard",
+      "name": "happywan-video-storyboard",
+      "path": "v1/happywan-video-storyboard/SKILL.md"
+    },
+    {
+      "role": "producer",
+      "name": "happywan-video-producer",
+      "path": "v1/happywan-video-producer/SKILL.md"
+    }
+  ]
+}
