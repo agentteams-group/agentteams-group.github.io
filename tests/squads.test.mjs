@@ -48,12 +48,12 @@ test('the debate template deploys a separate host and two sides without GitHub',
   }
 });
 
-test('HappyWan preview is available by path only and ships three role skills', () => {
+test('HappyWan uses its official team name and ships three role skills', () => {
   const base = new URL('../public/examples/', import.meta.url);
   const id = 'happywan-video-squad';
   const read = path => readFileSync(new URL(path, base), 'utf8');
-  assert.ok(!JSON.parse(read('squads.json')).squads.includes(id));
   const manifest = JSON.parse(read(id + '/manifest.json'));
+  assert.equal(manifest.team.name, 'happywan');
   assert.deepEqual(manifest.form.fields.map(f => f.key), ['name', 'model']);
   assert.deepEqual(manifest.agents.map(a => a.role), ['leader', 'storyboard', 'producer']);
   assert.deepEqual(manifest.skills.map(s => s.role), manifest.agents.map(a => a.role));
