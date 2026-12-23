@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "form": {
+    "title": "部署 PPT 创作小队",
+    "description": "总编、内容策划和视觉设计师协作，支持技术分享、逐页审稿、架构图和可编辑演示文稿。需配套制片环境。",
+    "submitLabel": "一键部署",
+    "fields": [
+      {
+        "key": "name",
+        "label": "小队标识"
+      },
+      {
+        "key": "model",
+        "label": "统一模型（选填）"
+      }
+    ]
+  },
+  "team": {
+    "name": "ppt-team"
+  },
+  "agents": [
+    {
+      "role": "leader",
+      "runtime": "codex",
+      "title": "总编与验收"
+    },
+    {
+      "role": "writer",
+      "runtime": "codex",
+      "title": "内容策划与资料核验"
+    },
+    {
+      "role": "designer",
+      "runtime": "codex",
+      "title": "视觉设计与演示制作"
+    }
+  ],
+  "mcps": [],
+  "skills": [
+    {
+      "role": "leader",
+      "name": "ppt-squad-leader",
+      "path": "v1/ppt-squad-leader/SKILL.md"
+    },
+    {
+      "role": "writer",
+      "name": "ppt-squad-writer",
+      "path": "v1/ppt-squad-writer/SKILL.md"
+    },
+    {
+      "role": "designer",
+      "name": "ppt-squad-designer",
+      "path": "v1/ppt-squad-designer/SKILL.md"
+    }
+  ],
+  "managerDeployment": {
+    "releaseCandidate": "1.0.0-rc4",
+    "bundle": {
+      "url": "https://agentteams.cloud/skills/ppt-squad/v1/PPT-Squad-T01-1.0.0-rc4.zip",
+      "sha256": "2d0fc7544961c900cf69b321add43b1870a70c8f33c4b578f906b2f914825c5e"
+    },
+    "rolePackages": [
+      {
+        "role": "leader",
+        "name": "ppt-squad-leader",
+        "url": "https://agentteams.cloud/skills/ppt-squad/v1/ppt-squad-leader.zip",
+        "sha256": "d981f184dbaa934c8a752014f3c58f1fadbe91b518608acfa2d107a6492c18d2"
+      },
+      {
+        "role": "writer",
+        "name": "ppt-squad-writer",
+        "url": "https://agentteams.cloud/skills/ppt-squad/v1/ppt-squad-writer.zip",
+        "sha256": "5f624cecc484bda714f6a7b5b66a41dc5ff72f44821f7ef829561556cee0bd10"
+      },
+      {
+        "role": "designer",
+        "name": "ppt-squad-designer",
+        "url": "https://agentteams.cloud/skills/ppt-squad/v1/ppt-squad-designer.zip",
+        "sha256": "db44a29b736b8a9414eec1a92ff757b447bc0892ba5281e5b888622fdaf39c8b"
+      }
+    ],
+    "instructions": [
+      "先核对管理员授权、名称冲突和可用模型。已有同名团队或成员时保留原配置。",
+      "下载完整安装包并核对 SHA256。按 README.md 检查 Codex Worker 的制片环境，包含 Python 依赖、LibreOffice、Poppler 和中文字体。缺少环境时请管理员按照包内说明准备镜像。",
+      "为三个角色分别使用 rolePackages 对应的完整 ZIP，核对 SHA256。将包内 SOUL.md 作为对应成员的角色提示词，按团队作用域安装并绑定完整技能，保留 references 和 scripts。仅下载 SKILL.md 无法完整部署。",
+      "确认总编、内容策划与视觉设计师均在线且绑定正确，无技能告警。试制两页可编辑 PPTX 并核对验收说明，分别报告安装状态和制片验证结果。"
+    ]
+  }
+}

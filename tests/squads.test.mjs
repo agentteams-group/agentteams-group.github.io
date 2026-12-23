@@ -80,3 +80,27 @@ test('HappyWan Manager instructions pin both generation archives to the right Wo
     assert.deepEqual(skill.secureInput, { provider: 'agent-env', field: 'HAPPYWAN_API_KEY' });
   }
 });
+
+test('PPT squad stays off the catalog and ships the complete three-role kit', () => {
+  const base = new URL('../public/examples/ppt-squad/', import.meta.url);
+  const read = path => readFileSync(new URL(path, base));
+  assert.ok(!JSON.parse(read('../squads.json')).squads.includes('ppt-squad'));
+  const { team, agents, skills, managerDeployment } = JSON.parse(read('manifest.json'));
+  assert.equal(team.name, 'ppt-team');
+  const roles = ['leader', 'writer', 'designer'];
+  assert.deepEqual(agents.map(a => a.role), roles);
+  assert.deepEqual(skills.map(s => s.role), roles);
+  const { rolePackages, bundle } = managerDeployment;
+  assert.deepEqual(rolePackages.map(p => p.role), roles);
+  const prefix = 'https://agentteams.cloud/skills/ppt-squad/v1/';
+  for (const item of [...rolePackages, bundle]) {
+    assert.ok(item.url.startsWith(prefix));
+    const file = read('v1/' + item.url.slice(prefix.length));
+    assert.equal(createHash('sha256').update(file).digest('hex'), item.sha256);
+  }
+  for (const { role, name, path } of skills) {
+    assert.equal(rolePackages.find(p => p.role === role).url, prefix + name + '.zip');
+    assert.ok(read(path).includes('name: ' + name + '\n'));
+    assert.ok(read('v1/' + name + '/SOUL.md').length);
+  }
+});
