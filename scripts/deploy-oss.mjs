@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { installerFiles, validateBuild } from './validate-build.mjs';
 
 const downloadTypes = new Map([
+  ['.zip', 'application/zip'],
   ['.apk', 'application/vnd.android.package-archive'],
   ['.dmg', 'application/x-apple-diskimage'],
   ['.ipa', 'application/octet-stream'],

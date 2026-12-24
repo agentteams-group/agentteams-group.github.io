@@ -47,6 +47,21 @@ jobs:
           e15ea9e81c2185160d6537381767479832a4d42b55f5177895055245b3670ebb  AgentTeams-v0.0.1-ios-unsigned.ipa
           d5dd4c5496d31a4fa1c5167a820af14df624c182920295ac1198fc83bd5f95ef  AgentTeams-v0.0.1-macos.dmg
           SHA256
+      - name: Fetch verified AgentTeams App v0.0.2 and watch preview installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: public
+        run: |
+          mkdir -p downloads/v0.0.2 downloads/v0.0.1-preview
+          gh release download v0.0.2 --repo agentteams-group/agentteams-app-client --pattern 'AgentTeams-v0.0.2-*' --dir downloads/v0.0.2
+          gh release download v0.0.2 --repo agentteams-group/agentteams-app-client --pattern 'AgentTeams-v0.0.1-preview-*' --dir downloads/v0.0.1-preview
+          sha256sum -c - <<'SHA256'
+          29f3a223138a7e6cbe4976e5b813b061608bc3f84c8068417723a9a1d671aaba  downloads/v0.0.1-preview/AgentTeams-v0.0.1-preview-watchos-unsigned.zip
+          45e6ecbaa7ecd7cf349f44be3bad0e2d368b2b0b87aca21c1446373c2c55463b  downloads/v0.0.1-preview/AgentTeams-v0.0.1-preview-wearos.apk
+          9d5c5da908f77dc8ea5043fe13066057b543286a1a9b004352dd7119a30ef6a0  downloads/v0.0.2/AgentTeams-v0.0.2-android.apk
+          1d43126066a53721c7408808516fca94cd0f907561d926f029af612c161b3251  downloads/v0.0.2/AgentTeams-v0.0.2-ios-unsigned.ipa
+          3ee7461238402f8cb889becd333afe20618bd6e4091d0a282875bf294a7d33c1  downloads/v0.0.2/AgentTeams-v0.0.2-macos.dmg
+          SHA256
       - run: npm run build
       - run: npm run deploy:plan
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

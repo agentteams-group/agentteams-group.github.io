@@ -1,9 +1,11 @@
 ---
 import DocsLayout from '../../../layouts/DocsLayout.astro';
 import ClientDownloads from '../../../components/ClientDownloads.astro';
+import { watchDownload } from '../../../lib/watch-download';
 const headings = [
   { slug: 'web', text: '浏览器访问' },
   { slug: 'apps', text: '原生客户端' },
+  { slug: 'watches', text: '手表预览版' },
   { slug: 'login', text: '登录工作区' },
   { slug: 'faq', text: '常见问题' },
 ];
@@ -26,6 +28,14 @@ const headings = [
     <li>当前预发布版使用临时签名，尚未通过 Apple 公证。若提示“Apple 无法验证”，点“完成”。确认应用来自官网且未被修改后，打开“系统设置 → 隐私与安全性”，向下滚动到“安全性”。</li>
     <li>找到 AgentTeams，点“仍要打开”并按提示确认。只需为这个应用确认一次。若系统提示应用已损坏或会危害电脑，请停止安装。<a href="https://support.apple.com/zh-cn/102445">查看 Apple 说明</a></li>
   </ol>
+  <h2 id="watches">手表预览版 · 0.0.1</h2>
+  <p>手表测试包需要单独安装。安装后在手表上输入工作区地址和账号登录。手机应用不会自动安装手表应用。请在<a href="https://github.com/agentteams-group/agentteams-app-client/releases/tag/v0.0.2">发布页</a>核对文件的 SHA-256。</p>
+  <h3>watchOS 11 及以上</h3>
+  <p><a download href={watchDownload('watchOS')}>下载未签名真机应用（ZIP）</a></p>
+  <p>解压后得到未签名的 .app，需要开发者签名和匹配的设备描述文件。建议用 Xcode 打开<a href="https://github.com/agentteams-group/agentteams-app-client/tree/v0.0.2/watchOS">对应版本的手表工程</a>，选择自己的开发团队和唯一的应用标识，在开发手表上运行。压缩包不能点按直装，也不适用于模拟器。包内不含 APNs 推送授权。</p>
+  <h3>Wear OS 3 及以上（API 30+）</h3>
+  <p><a download href={watchDownload('wearOS')}>下载已签名手表 APK</a></p>
+  <p>通过无线调试配对手表，用 <code>adb devices</code> 找到手表序列号。将 <code>WATCH_SERIAL</code> 设为该序列号，执行 <code>adb -s "$WATCH_SERIAL" install -r AgentTeams-v0.0.1-preview-wearos.apk</code>。签名不同的开发版无法直接覆盖。登录后请允许通知，省电设置可能延迟后台提醒。</p>
   <h2 id="login">登录工作区</h2>
   <ol>
     <li>在 App 里输入统一入口根地址，例如 <code>https://teams.example.com</code>。Mac 上的 Matrix 和 Controller 共用入口时，Controller 地址留空。</li>
@@ -37,6 +47,6 @@ const headings = [
   <h3>已经安装了客户端，还要部署服务吗？</h3>
   <p>如果团队已经提供工作区地址，直接登录即可。第一次独立使用时，先按<a href="/docs/quickstart/">快速开始</a>部署服务。也可以只用浏览器访问 Dashboard。</p>
   <h3>安装前要检查什么？</h3>
-  <p>先向管理员确认工作区运行的是 AgentTeams 1.3.0。客户端和服务端有各自的版本号，详见<a href="/docs/reference/versions/">版本兼容性</a>。</p>
-  <p>可在<a href="https://github.com/agentteams-group/agentteams-app-client/releases/tag/v0.0.1">客户端发布页</a>核对下载文件的 SHA-256 校验值。iOS 的 IPA 需要<a href="/docs/deploy/ios/">自行签名</a>，macOS 版仅适用于 Apple 芯片。也可以选择<a href="/docs/deploy/build-clients/">从源码构建</a>。</p>
+  <p>先向管理员确认工作区运行的是 AgentTeams 1.3.1。客户端和服务端有各自的版本号，详见<a href="/docs/reference/versions/">版本兼容性</a>。</p>
+  <p>可在<a href="https://github.com/agentteams-group/agentteams-app-client/releases/tag/v0.0.2">客户端发布页</a>核对下载文件的 SHA-256 校验值。iOS 的 IPA 需要<a href="/docs/deploy/ios/">自行签名</a>，macOS 版仅适用于 Apple 芯片。也可以选择<a href="/docs/deploy/build-clients/">从源码构建</a>。</p>
 </DocsLayout>

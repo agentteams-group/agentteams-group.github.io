@@ -7,7 +7,9 @@ Core, Dashboard, native clients and runtime images have independent release cycl
 
 ## Clients and server
 
-The [v0.0.1 preview for iOS, Android and macOS](/docs/en/deploy/clients/#apps) targets **AgentTeams 1.3.0**. Installing a client leaves the server version unchanged. Check your workspace version with the administrator. The web client uses the Dashboard deployed in your workspace.
+The [v0.0.2 preview for iOS, Android and macOS](/docs/en/deploy/clients/#apps) targets **AgentTeams 1.3.1**. Installing a client leaves the server version unchanged. Check your workspace version with the administrator. The web client uses the Dashboard deployed in your workspace.
+
+The [watchOS and Wear OS 0.0.1 previews](/docs/en/deploy/clients/#watches) are standalone builds for AgentTeams 1.3.1. Both use their own login.
 
 ## Identify installed versions
 

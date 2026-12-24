@@ -26,7 +26,7 @@ AgentTeams 提供[已编译、未签名的 iOS 安装包](/docs/deploy/clients/#
 
 1. 保持 AltServer 运行，用 USB 连接 iPhone，或让已开启 Wi-Fi 同步的两台设备接入同一网络。
 2. 在 iPhone 的 Safari 中打开[客户端列表](/docs/deploy/clients/#apps)，点 iOS 一栏的「下载未签名 IPA」，将文件保存到「文件」App。保留 `.ipa` 扩展名，无需解压。
-3. 打开 **AltStore Classic → My Apps → ＋**，选择下载的 `AgentTeams-v0.0.1-ios-unsigned.ipa`。等待签名和安装完成，确认 AgentTeams 出现在 My Apps 中。
+3. 打开 **AltStore Classic → My Apps → ＋**，选择下载的 `AgentTeams-v0.0.2-ios-unsigned.ipa`。等待签名和安装完成，确认 AgentTeams 出现在 My Apps 中。
 4. 从主屏幕打开 AgentTeams，用团队提供的工作区地址和账号[登录工作区](/docs/deploy/clients/#login)。
 
 ## 续签与升级
