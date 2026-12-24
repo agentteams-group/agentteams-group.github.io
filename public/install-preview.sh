@@ -211,6 +211,46 @@ _controller_env_prefix() {
     fi
 }
 
+_validate_external_higress() {
+    [ "${AGENTTEAMS_HIGRESS_ADAPTER_MODE:-direct}" = external ] || return 0
+    local key url
+    for key in AGENTTEAMS_AI_GATEWAY_URL AGENTTEAMS_AI_GATEWAY_ADMIN_URL; do
+        url="${!key:-}"
+        if [[ ! "$url" =~ ^https?://[^/?#@[:space:]]+(/[^?#[:space:]]*)?$ ]]; then
+            log "External Higress requires $key with an http:// or https:// URL reachable from Docker. Use the gateway for model traffic and the Console for administration." >&2
+            return 1
+        fi
+        printf -v "$key" '%s' "${url%/}"
+    done
+    log "External Higress requires a writable Console with the AgentTeams administrator credentials. Verify that its gateway can reach the configured backends."
+}
+
+_controller_registry_args() {
+    # Docker's embedded Controller uses an explicit env allowlist. Never forward
+    # global registry passwords to arbitrary package sources or worker processes.
+    local key
+    for key in AGENTTEAMS_SKILLS_API_URL AGENTTEAMS_NACOS_REGISTRY_URI NACOS_AUTH_TYPE; do
+        if [ -n "${!key:-}" ]; then
+            _ctrl_env_args+=(-e "$key=${!key}")
+        fi
+    done
+}
+
+_report_controller_bootstrap() {
+    local records
+    records="$("${DOCKER_CMD}" exec "${CONTROLLER_CONTAINER}" tail -500 /var/log/agentteams/agentteams-controller-error.log 2>/dev/null | sed -n '/elected as leader, running cluster initialization/,$p' || true)"
+    # Report stages only. Raw errors can contain credentials and private URLs.
+    case "$records" in
+        *"Gateway route init failed"*) log "Higress route initialization failed. Check Console write permissions and API compatibility." ;;
+        *"Gateway not ready"*|*"higress login"*|*"higress init:"*) log "Higress Console initialization failed. Check AGENTTEAMS_AI_GATEWAY_ADMIN_URL, container DNS/TLS and administrator login." ;;
+        *"Gateway is ready"*) log "Gateway responded. Check route setup and Manager creation in the Controller log." ;;
+        *"cluster initialization failed"*) log "Cluster initialization failed. Inspect the initialization error in the Controller log." ;;
+        *"Matrix AppService registered and verified"*) log "Matrix registration succeeded. Check Higress Console reachability and administrator login." ;;
+        *) log "Manager startup timed out. Inspect Controller initialization and container runtime logs." ;;
+    esac
+    log "Controller log in ${CONTROLLER_CONTAINER}: /var/log/agentteams/agentteams-controller-error.log (redact secrets before sharing)"
+}
+
 _controller_admin_url_env_args() {
     # Console (management plane) URL for the Controller's Higress client.
     # External Gateway mode configures AGENTTEAMS_AI_GATEWAY_ADMIN_URL and the
@@ -4705,6 +4745,8 @@ install_manager() {
     done
     # ── End state machine ──────────────────────────────────────────────────────
 
+    _validate_external_higress || exit 1
+
     # Saved registry and image overrides are now available, including explicit-version upgrades.
     resolve_image_tags
     configure_unified_entry_version || exit 1
@@ -5361,6 +5403,7 @@ CREDEOF
                 -e "${_ctrl_env_prefix}DASHBOARD_URL=${AGENTTEAMS_DASHBOARD_URL:-}"
             )
         fi
+        _controller_registry_args
         # Forward the configured Console URL to the Controller (management
         # plane); see _controller_admin_url_env_args. Default direct mode
         # keeps the Controller's internal Console default.
@@ -5498,7 +5541,7 @@ CREDEOF
             local elapsed=0
             log "$(msg output.wait_service "${desc}")"
             while [ $elapsed -lt $max_wait ]; do
-                if ${DOCKER_CMD} exec "${ctr}" curl -sf "${url}" >/dev/null 2>&1; then
+                if ${DOCKER_CMD} exec "${ctr}" curl -sf --max-time 3 "${url}" >/dev/null 2>&1; then
                     log "$(msg output.service_ready "${desc}" "${elapsed}")"
                     return 0
                 fi
@@ -5533,7 +5576,7 @@ CREDEOF
         if [ $_mgr_wait -ge $_mgr_max ]; then
             log "$(msg output.manager_timeout "${_mgr_max}")"
             log "$(msg output.log_file "${AGENTTEAMS_LOG_FILE}")"
-            ${DOCKER_CMD} exec ${CONTROLLER_CONTAINER} tail -30 /var/log/agentteams/agentteams-controller-error.log 2>/dev/null || true
+            _report_controller_bootstrap
             exit 1
         fi
 

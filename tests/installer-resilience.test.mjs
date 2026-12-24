@@ -273,3 +273,52 @@ for (const [scenario, containers, volumes, reply, nonInteractive, expected] of [
     });
   }
 }
+
+test('external Higress requires both planes before installation and keeps direct mode unchanged', () => {
+  const code = `
+    log() { echo "$*"; }
+    ${fn('_validate_external_higress')}
+    _validate_external_higress
+    echo "$AGENTTEAMS_AI_GATEWAY_URL $AGENTTEAMS_AI_GATEWAY_ADMIN_URL"
+  `;
+  assert.equal(bash(code).status, 0);
+  const config = { AGENTTEAMS_HIGRESS_ADAPTER_MODE: 'external' };
+  assert.match(bash(code, config).stderr, /AGENTTEAMS_AI_GATEWAY_URL/);
+  config.AGENTTEAMS_AI_GATEWAY_URL = 'https://gateway.example:8443/';
+  for (const url of ['', 'https://', 'http://user:secret@console', 'file:///etc', 'http://bad host']) {
+    const result = bash(code, { ...config, AGENTTEAMS_AI_GATEWAY_ADMIN_URL: url });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /AGENTTEAMS_AI_GATEWAY_ADMIN_URL/);
+    assert.doesNotMatch(result.stderr, /secret/);
+  }
+  config.AGENTTEAMS_AI_GATEWAY_ADMIN_URL = 'http://console:8001/';
+  assert.match(bash(code, config).stdout, /https:\/\/gateway.example:8443 http:\/\/console:8001\n$/);
+  assert.match(fn('install_manager'), /_validate_external_higress \|\| exit 1[\s\S]*_controller_registry_args\n[\s\S]*"\$\{_ctrl_env_args\[@\]\}"/);
+});
+
+test('embedded Controller receives explicit registry settings without global secrets', () => {
+  const run = bash(`
+    ${fn('_controller_registry_args')}
+    _ctrl_env_args=(-e ORIGINAL=1)
+    _controller_registry_args
+    printf '%s\\n' "\${_ctrl_env_args[@]}"
+  `, { AGENTTEAMS_SKILLS_API_URL: 'nacos://skills:8848/ns', AGENTTEAMS_NACOS_REGISTRY_URI: 'nacos://packages:8848/ns', NACOS_AUTH_TYPE: 'custom', AGENTTEAMS_NACOS_PASSWORD: 'secret' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout, '-e\nORIGINAL=1\n-e\nAGENTTEAMS_SKILLS_API_URL=nacos://skills:8848/ns\n-e\nAGENTTEAMS_NACOS_REGISTRY_URI=nacos://packages:8848/ns\n-e\nNACOS_AUTH_TYPE=custom\n');
+});
+
+test('timeout diagnosis uses only current startup stages and never echoes raw errors', () => {
+  for (const [event, match] of [['Gateway route init failed','route initialization'], ['Gateway not ready', 'Console initialization'], ['Starting EventSource', 'Manager startup timed out']]) {
+    const result = bash(`
+      log() { echo "$*"; }
+      docker() { printf '%s\\n' 'Gateway route init failed' 'elected as leader, running cluster initialization' '${event} private-error'; }
+      DOCKER_CMD=docker
+      CONTROLLER_CONTAINER=example
+      ${fn('_report_controller_bootstrap')}
+      _report_controller_bootstrap
+    `);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes(match), result.stdout);
+    assert.doesNotMatch(result.stdout, /private-error/);
+  }
+});

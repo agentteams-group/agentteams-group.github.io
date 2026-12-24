@@ -3557,6 +3557,13 @@ function Install-Manager {
             "-e", "AGENTTEAMS_PORT_MANAGER_CONSOLE=$($config.PORT_MANAGER_CONSOLE)"
         )
 
+        $skillsUrl = if ($config.SKILLS_API_URL) { $config.SKILLS_API_URL } else { $env:AGENTTEAMS_SKILLS_API_URL }
+        if ($skillsUrl) { $ctrlArgs += @("-e", "AGENTTEAMS_SKILLS_API_URL=$skillsUrl") }
+        foreach ($key in @("AGENTTEAMS_NACOS_REGISTRY_URI", "NACOS_AUTH_TYPE")) {
+            $value = [Environment]::GetEnvironmentVariable($key)
+            if ($value) { $ctrlArgs += @("-e", "$key=$value") }
+        }
+
         # Presigned download origin (#1501): every URL handed to a client
         # carries this host, so it must be reachable from the CALLER's
         # browser. The embedded Controller publishes only 8080/8001/8088,
