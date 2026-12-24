@@ -37,10 +37,11 @@ test('old clients receive the same squad catalog', (t) => {
 test('client packages download as attachments with platform MIME types', async (t) => {
   const directory = fixture(t);
   fs.mkdirSync(path.join(directory, 'downloads'));
-  const packages = ['test.apk', 'test.dmg', 'AgentTeams-v0.0.1-ios-unsigned.ipa'];
+  const packages = ['test.apk', 'test.dmg', 'watch.zip', 'AgentTeams-v0.0.1-ios-unsigned.ipa'];
   for (const name of packages) fs.writeFileSync(path.join(directory, 'downloads', name), 'fixture');
   const uploads = new Map();
   await uploadWebsite({ put: async (key, _file, options) => uploads.set(key, options) }, createDeploymentPlan(directory), () => {});
+  assert.equal(uploads.get('downloads/watch.zip').mime, 'application/zip');
   assert.equal(uploads.get('downloads/test.apk').mime, 'application/vnd.android.package-archive');
   assert.equal(uploads.get('downloads/test.dmg').mime, 'application/x-apple-diskimage');
   assert.equal(uploads.get('downloads/AgentTeams-v0.0.1-ios-unsigned.ipa').mime, 'application/octet-stream');

@@ -1,10 +1,10 @@
 {
-  "version": "v1.4.3",
+  "version": "v1.4.6",
   "repository": "agentteams-group/agentteams-dashboard",
-  "commit": "a566ba7fb1832dd94d1f868480116e30895a83c1",
-  "publishedAt": "2026-11-19T16:57:12Z",
-  "sourceURL": "https://raw.githubusercontent.com/agentteams-group/agentteams-dashboard/a566ba7fb1832dd94d1f868480116e30895a83c1/install/agentteams-dashboard.sh",
-  "upstreamSha256": "9340e58d9a2b97732d4d4bfb33472c319c09f82cb02442b1765e04c8583da00e",
-  "sha256": "9352da5edd940aa18db23471d83481f233ed8bd8925ef729bc3576feb1102d9b",
+  "commit": "3756ec4c8d850d922170e59e4c8ede503759929f",
+  "publishedAt": "2026-12-24T18:12:26Z",
+  "sourceURL": "https://raw.githubusercontent.com/agentteams-group/agentteams-dashboard/3756ec4c8d850d922170e59e4c8ede503759929f/install/agentteams-dashboard.sh",
+  "upstreamSha256": "5c027e629ad99f12d9d4b75ed05ed37784da8ba34b3e8be1a0d411fb05c9e226",
+  "sha256": "592d6959c1f78c2b41f6700549451231fc963db07a7270e1df719a823dd153ee",
   "licenseSha256": "a86f8b59d8c5b7b5d94bf5b4926a6a7c0df20e6255569528ed45f0f3732ee9fd"
 }

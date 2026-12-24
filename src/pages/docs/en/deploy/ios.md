@@ -26,7 +26,7 @@ You need an iPhone running iOS 17 or later, a Mac or Windows PC, a USB cable and
 
 1. Keep AltServer running. Connect over USB or use the same Wi-Fi network with Wi-Fi sync enabled.
 2. Open [client downloads](/docs/en/deploy/clients/#apps) in Safari on the iPhone. Tap **Download unsigned IPA** in the iOS row and save the file to Files. Keep the `.ipa` extension and leave the archive intact.
-3. Open **AltStore Classic → My Apps → ＋** and select `AgentTeams-v0.0.1-ios-unsigned.ipa`. Wait for signing and installation to finish. Check that AgentTeams appears in My Apps.
+3. Open **AltStore Classic → My Apps → ＋** and select `AgentTeams-v0.0.2-ios-unsigned.ipa`. Wait for signing and installation to finish. Check that AgentTeams appears in My Apps.
 4. Open AgentTeams from your Home Screen and [sign in to your workspace](/docs/en/deploy/clients/#login) with the address and credentials supplied by your team.
 
 ## Refresh and update

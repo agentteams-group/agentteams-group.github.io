@@ -31,8 +31,8 @@ const platforms = [
   return { ...platform, packages, guide, detail, install: installGuides[name] };
 });
 const compatibility = english
-  ? 'Native apps v0.0.1 (preview) for AgentTeams 1.3.0'
-  : '原生客户端 v0.0.1 预发布版 · 配套 AgentTeams 1.3.0';
+  ? 'Mobile and Mac v0.0.2 · AgentTeams 1.3.1'
+  : '手机与 Mac 客户端 v0.0.2 · 配套 AgentTeams 1.3.1';
 ---
 {hero ? (
   <div class="client-links" id="downloads" role="group" aria-label={english ? 'Get AgentTeams' : '客户端入口'}>
@@ -48,7 +48,7 @@ const compatibility = english
         {install && <a class="install-guide" href={install.href}>{install.label} →</a>}
       </div>;
     })}
-    <p class="client-compatibility">{compatibility}</p>
+    <p class="client-compatibility">{compatibility}<br /><a class="install-guide" href={docs + 'deploy/clients/#watches'}>{english ? 'Watch previews' : '手表预览版'} · watchOS / Wear OS 0.0.1 →</a></p>
   </div>
 ) : (
   <div class="client-list">

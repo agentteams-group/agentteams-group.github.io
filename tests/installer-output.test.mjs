@@ -23,6 +23,7 @@ test('Preview offers upgrade, clean reinstall and cancel only for existing inter
     ${previewFn('should_skip_step')}
     ${previewFn('step_existing')}
     ${previewFn('apply_existing_choice')}
+    ${previewFn('prepare_upgrade_codex')}
     log() { echo "$*"; }
     die() { echo "$*"; exit 70; }
     prepare_stale_config() { return 1; }

@@ -1,9 +1,11 @@
 ---
 import DocsLayout from '../../../../layouts/DocsLayout.astro';
 import ClientDownloads from '../../../../components/ClientDownloads.astro';
+import { watchDownload } from '../../../../lib/watch-download';
 const headings = [
   { slug: 'web', text: 'Web Dashboard' },
   { slug: 'apps', text: 'Native clients' },
+  { slug: 'watches', text: 'Watch previews' },
   { slug: 'login', text: 'Sign in' },
   { slug: 'faq', text: 'Frequently asked questions' },
 ];
@@ -26,6 +28,14 @@ const headings = [
     <li>This preview uses an ad hoc signature and has not been notarized by Apple. If Apple cannot verify the app, click Done. Once you’ve confirmed that the app came from this site and hasn’t been modified, open System Settings → Privacy &amp; Security and scroll down to Security.</li>
     <li>Click Open Anyway next to AgentTeams and confirm the prompt. This exception applies only to AgentTeams. Stop if macOS says the app is damaged or will harm your computer. <a href="https://support.apple.com/en-us/102445">See Apple’s instructions</a>.</li>
   </ol>
+  <h2 id="watches">Watch previews · 0.0.1</h2>
+  <p>Install one of these standalone test builds on your watch and sign in with your workspace address and account. Installing the phone app does not install a watch app. Verify the file against the SHA-256 on the <a href="https://github.com/agentteams-group/agentteams-app-client/releases/tag/v0.0.2">release page</a>.</p>
+  <h3>watchOS 11 or later</h3>
+  <p><a download href={watchDownload('watchOS')}>Download unsigned device app (ZIP)</a></p>
+  <p>The archive contains an unsigned .app for physical watches. You need a developer identity and matching provisioning profile. For the simplest setup, open the <a href="https://github.com/agentteams-group/agentteams-app-client/tree/v0.0.2/watchOS">watchOS project in Xcode</a>, select your team and a unique bundle ID, and run on your development watch. The archive cannot be installed by tapping it or used on a simulator. It has no APNs entitlement.</p>
+  <h3>Wear OS 3 or later (API 30+)</h3>
+  <p><a download href={watchDownload('wearOS')}>Download signed watch APK</a></p>
+  <p>Pair the watch with ADB using wireless debugging. Use <code>adb devices</code> to select the watch serial, then run <code>adb -s "$WATCH_SERIAL" install -r AgentTeams-v0.0.1-preview-wearos.apk</code> with that serial. Android prevents upgrading over a build with a different signature. Allow notifications after sign-in. Battery settings may delay background reminders.</p>
   <h2 id="login">Sign in</h2>
   <ol>
     <li>Enter the gateway root in the app, for example <code>https://teams.example.com</code>. On macOS, leave the Controller address empty when both services share the gateway.</li>
@@ -37,6 +47,6 @@ const headings = [
   <h3>Do I need to deploy a server after installing the app?</h3>
   <p>If your team already has a workspace, sign in with its address. For a new workspace, follow the <a href="/docs/en/quickstart/">quickstart</a> first. You can also use Dashboard in a browser.</p>
   <h3>What should I check before installing?</h3>
-  <p>Ask your administrator to confirm that the workspace runs AgentTeams 1.3.0. The clients and server have separate <a href="/docs/en/reference/versions/">version numbers</a>.</p>
-  <p>Check the SHA-256 hash of your download against the <a href="https://github.com/agentteams-group/agentteams-app-client/releases/tag/v0.0.1">client release page</a>. The iOS IPA requires <a href="/docs/en/deploy/ios/">signing</a>. The macOS app requires Apple silicon. You can also <a href="/docs/en/deploy/build-clients/">build from source</a>.</p>
+  <p>Ask your administrator to confirm that the workspace runs AgentTeams 1.3.1. The clients and server have separate <a href="/docs/en/reference/versions/">version numbers</a>.</p>
+  <p>Check the SHA-256 hash of your download against the <a href="https://github.com/agentteams-group/agentteams-app-client/releases/tag/v0.0.2">client release page</a>. The iOS IPA requires <a href="/docs/en/deploy/ios/">signing</a>. The macOS app requires Apple silicon. You can also <a href="/docs/en/deploy/build-clients/">build from source</a>.</p>
 </DocsLayout>
