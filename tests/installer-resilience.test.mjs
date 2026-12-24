@@ -293,6 +293,10 @@ test('external Higress requires both planes before installation and keeps direct
   }
   config.AGENTTEAMS_AI_GATEWAY_ADMIN_URL = 'http://console:8001/';
   assert.match(bash(code, config).stdout, /https:\/\/gateway.example:8443 http:\/\/console:8001\n$/);
+  config.AGENTTEAMS_UNIFIED_ENTRY = '1';
+  assert.match(bash(code, config).stderr, /AGENTTEAMS_ENTRY_EXTERNAL_URL/);
+  config.AGENTTEAMS_ENTRY_EXTERNAL_URL = 'https://entry.example';
+  assert.equal(bash(code, config).status, 0);
   assert.match(fn('install_manager'), /_validate_external_higress \|\| exit 1[\s\S]*_controller_registry_args\n[\s\S]*"\$\{_ctrl_env_args\[@\]\}"/);
 });
 
@@ -321,4 +325,24 @@ test('timeout diagnosis uses only current startup stages and never echoes raw er
     assert.ok(result.stdout.includes(match), result.stdout);
     assert.doesNotMatch(result.stdout, /private-error/);
   }
+});
+
+test('external Matrix bootstrap resolves a fresh non-loopback static upstream on every container start', () => {
+  for (const ip of ['172.21.0.8', '10.42.3.9', '']) {
+    const result = bash(`
+      ${fn('_external_matrix_bootstrap')}
+      getent() {
+        echo '127.0.0.1 STREAM localhost'
+        echo '10.0.0.1 DGRAM noise'
+        if [ -n "$TEST_IP" ]; then echo "$TEST_IP STREAM controller"; fi
+      }
+      exec() { echo "$AGENTTEAMS_MATRIX_URL $*"; }
+      script="$(declare -f _external_matrix_bootstrap)"
+      eval "$script"$'\\n_external_matrix_bootstrap'
+    `, { TEST_IP: ip, AGENTTEAMS_MATRIX_URL: 'http://127.0.0.1:6167' });
+    assert.equal(result.status, ip ? 0 : 1, result.stderr);
+    if (ip) assert.equal(result.stdout.trim(), `http://${ip}:6167 supervisord -c /etc/supervisor/conf.d/supervisord.conf`);
+    else assert.match(result.stderr, /routable Controller IPv4/);
+  }
+  assert.match(fn('install_manager'), /local _embedded_cmd=[\s\S]+HIGRESS_ADAPTER_MODE:-direct\}" = external[\s\S]+declare -f _external_matrix_bootstrap[\s\S]+"\$\{_embedded_cmd\[@\]\}"/);
 });

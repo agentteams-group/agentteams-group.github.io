@@ -222,7 +222,25 @@ _validate_external_higress() {
         fi
         printf -v "$key" '%s' "${url%/}"
     done
+    if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = 1 ] && [ -z "${AGENTTEAMS_ENTRY_EXTERNAL_URL:-}" ]; then
+        log "Set AGENTTEAMS_ENTRY_EXTERNAL_URL to the trusted external Higress entry reachable from this host for /api and /dashboard, or disable unified entry." >&2
+        return 1
+    fi
     log "External Higress requires a writable Console with the AgentTeams administrator credentials. Verify that its gateway can reach the configured backends."
+}
+
+# Run inside the embedded container on each start, after Docker assigns its IP.
+# Higress static sources require a literal IP. A loopback upstream points at
+# the external gateway itself. The gateway must be able to route to this network.
+_external_matrix_bootstrap() {
+    local address
+    address=$(getent ahostsv4 "$(hostname)" | awk '$2 == "STREAM" && $1 !~ /^(127[.]|0[.])/ {print $1; exit}')
+    if [ -z "$address" ]; then
+        echo "External Higress requires a routable Controller IPv4 address for Matrix" >&2
+        return 1
+    fi
+    export AGENTTEAMS_MATRIX_URL="http://${address}:6167"
+    exec supervisord -c /etc/supervisor/conf.d/supervisord.conf
 }
 
 _controller_registry_args() {
@@ -4745,11 +4763,10 @@ install_manager() {
     done
     # ── End state machine ──────────────────────────────────────────────────────
 
-    _validate_external_higress || exit 1
-
     # Saved registry and image overrides are now available, including explicit-version upgrades.
     resolve_image_tags
     configure_unified_entry_version || exit 1
+    _validate_external_higress || exit 1
     prepare_unified_entry
     # Runtime and dashboard choices are now known. Verify before saving configuration
     # or stopping existing containers, and never downgrade an upgrade automatically.
@@ -4975,6 +4992,13 @@ install_manager() {
         resolve_embedded_image
     fi
 
+    if [ "${AGENTTEAMS_HIGRESS_ADAPTER_MODE:-direct}" = external ] && [ "${AGENTTEAMS_USE_EMBEDDED:-0}" = 1 ]; then
+        local _original_entry
+        _original_entry=$(${DOCKER_CMD} image inspect --format '{{json .Config.Entrypoint}}' "${EMBEDDED_IMAGE}") || exit 1
+        if [ "$_original_entry" != '["supervisord","-c","/etc/supervisor/conf.d/supervisord.conf"]' ]; then
+            die "External Higress requires the standard embedded image entrypoint. Custom startup commands cannot be replaced safely."
+        fi
+    fi
     check_unified_entry_images || exit 1
     prepare_bwrap_apparmor || die "Could not prepare the Bubblewrap AppArmor profile on the container host."
 
@@ -5517,6 +5541,11 @@ CREDEOF
         if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" != "1" ]; then
             _entry_port_args+=(-p "${_port_prefix}${AGENTTEAMS_PORT_CONSOLE}:8001" -p "${_port_prefix}${AGENTTEAMS_PORT_ELEMENT_WEB:-18088}:8088")
         fi
+        local _embedded_cmd=("${EMBEDDED_IMAGE}")
+        if [ "${AGENTTEAMS_HIGRESS_ADAPTER_MODE:-direct}" = external ] && [ "${_ctrl_env_prefix}" = AGENTTEAMS_ ]; then
+            _entry_port_args+=(--entrypoint /bin/bash)
+            _embedded_cmd+=(-ec "$(declare -f _external_matrix_bootstrap)"$'\n_external_matrix_bootstrap')
+        fi
         # shellcheck disable=SC2086
         run_logged ${DOCKER_CMD} run -d \
             --name ${CONTROLLER_CONTAINER} \
@@ -5531,7 +5560,7 @@ CREDEOF
             -v "${AGENTTEAMS_WORKSPACE_DIR}:/root/agentteams-fs/agents/manager" \
             "${_entry_port_args[@]}" \
             --restart unless-stopped \
-            "${EMBEDDED_IMAGE}"
+            "${_embedded_cmd[@]}"
 
         log "$(msg output.core_started)"
 
@@ -5558,6 +5587,10 @@ CREDEOF
 
         if [ "${AGENTTEAMS_UPGRADE:-0}" = "1" ]; then
             update_installed_manager_image "${_selected_manager_image}"
+        fi
+
+        if [ "${AGENTTEAMS_HIGRESS_ADAPTER_MODE:-direct}" = external ]; then
+            log "Check /_matrix/client/versions on the external gateway. It must reach the Controller container on TCP 6167. Use AGENTTEAMS_ENTRY_EXTERNAL_URL for the public unified entry."
         fi
 
         # Wait for controller to create Manager Agent container
