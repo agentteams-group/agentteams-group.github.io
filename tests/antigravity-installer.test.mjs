@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+
+function functionsFrom(ext, names) {
+  const source = readFileSync(new URL('../public/install.' + ext, import.meta.url), 'utf8')
+  return names.map(name => {
+    const start = source.indexOf('\n' + (ext === 'sh' ? name + '() {' : 'function ' + name + ' {'))
+    assert.ok(start >= 0)
+    return source.slice(start, source.indexOf('\n}', start) + 2)
+  }).join('\n')
+}
+const env = {PATH: process.env.PATH, HOME: process.env.HOME, AGENTTEAMS_MANAGER_RUNTIME: 'antigravity'}
+test('Bash selects native image without model and rejects unsupported settings', () => {
+  const code = functionsFrom('sh', ['validate_manager_runtime', 'manager_image_for_runtime', 'step_llm'])
+  const run = spawnSync('bash', ['-ec', code + '\n' + [
+    'die() { exit 9; }',
+    'step_llm',
+    'test -z "$AGENTTEAMS_LLM_API_KEY$AGENTTEAMS_DEFAULT_MODEL"',
+    'if (validate_manager_runtime); then exit 1; fi',
+    'AGENTTEAMS_ANTIGRAVITY_IMAGE=fixture:1',
+    'validate_manager_runtime',
+    'test "$(manager_image_for_runtime antigravity)" = fixture:1',
+    'if (AGENTTEAMS_MATRIX_E2EE=1 validate_manager_runtime); then exit 2; fi',
+    'if (AGENTTEAMS_USE_EMBEDDED=0 validate_manager_runtime); then exit 3; fi',
+    'if (AGENTTEAMS_MANAGER_RUNTIME=hermes AGENTTEAMS_DEFAULT_WORKER_RUNTIME=antigravity AGENTTEAMS_ANTIGRAVITY_IMAGE= validate_manager_runtime); then exit 4; fi',
+  ].join('\n')], { env, encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+})
+test('PowerShell starts keyless and checks native Docker prerequisites', {
+  skip: spawnSync('pwsh', ['-Version']).error?.code === 'ENOENT'
+}, () => {
+  const code = functionsFrom('ps1', ['Assert-ManagerRuntime', 'Step-Llm'])
+  const run = spawnSync('pwsh', ['-NoProfile', '-Command', code + '\n' + [
+    "$ErrorActionPreference = 'Stop'",
+    "$config = @{MANAGER_RUNTIME='antigravity'}",
+    "$AGENTTEAMS_USE_EMBEDDED='1'",
+    "$AGENTTEAMS_VERSION='v1.3.1'",
+    'Step-Llm',
+    "if ($config.LLM_API_KEY -ne '' -or $config.DEFAULT_MODEL -ne '') { exit 1 }",
+    'try { Assert-ManagerRuntime; exit 2 } catch { if ($_ -notmatch "ANTIGRAVITY_IMAGE") {throw} }',
+    "$config.ANTIGRAVITY_IMAGE='fixture:1'",
+    'Assert-ManagerRuntime',
+    "$config.MATRIX_E2EE='1'",
+    'try { Assert-ManagerRuntime; exit 3 } catch { if ($_ -notmatch "E2EE") {throw} }',
+    'exit 0',
+  ].join('\n')], { env, encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+})

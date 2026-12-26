@@ -49,6 +49,7 @@
 #   AGENTTEAMS_INSTALL_DEEPSEEK_HARNESS_WORKER_IMAGE Override experimental DeepSeek Harness worker image
 #   AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE Override Codex worker image
 #   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
+#   AGENTTEAMS_ANTIGRAVITY_IMAGE Operator-supplied native Docker image for all three roles
 #   AGENTTEAMS_PORT_GATEWAY       Host port for Higress gateway (default: 18080)
 #   AGENTTEAMS_PORT_HTTPS         Optional unified HTTPS host port (e.g. 8443). Configure the certificate in Dashboard.
 #   AGENTTEAMS_PORT_CONSOLE       Host port for Higress console (default: 18001)
@@ -1022,6 +1023,11 @@ function Resolve-EmbeddedImage {
 }
 
 function Assert-ManagerRuntime {
+    if ($script:config.MANAGER_RUNTIME -eq 'antigravity' -or $script:config.DEFAULT_WORKER_RUNTIME -eq 'antigravity') {
+        if (-not $script:config.ANTIGRAVITY_IMAGE) { throw 'Set AGENTTEAMS_ANTIGRAVITY_IMAGE for Antigravity.' }
+        if ($script:AGENTTEAMS_USE_EMBEDDED -ne '1') { throw 'Antigravity requires the embedded Docker Controller.' }
+        if ($script:config.MATRIX_E2EE -in @('1','true')) { throw 'Antigravity requires AGENTTEAMS_MATRIX_E2EE=0.' }
+    }
     $runtime = if ($script:config.MANAGER_RUNTIME) { $script:config.MANAGER_RUNTIME } else { "qwenpaw" }
     $managerOverride = $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE -or $env:AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE -or $env:AGENTTEAMS_CODEX_WORKER_IMAGE
     $selected = if ($script:AGENTTEAMS_VERSION -eq 'latest') { $script:AGENTTEAMS_KNOWN_STABLE_VERSION } else { $script:AGENTTEAMS_VERSION }
@@ -1049,6 +1055,13 @@ function Wait-ManagerReady {
     while ($elapsed -lt $Timeout) {
         try {
             switch ($runtime) {
+                "antigravity" {
+                    docker exec $Container test -S /dev/shm/at-native/control 2>$null
+                    if ($LASTEXITCODE -eq 0) {
+                        Write-Log "Antigravity login is available. Open Dashboard → Model Connections to authorize this Manager."
+                        return $true
+                    }
+                }
                 { $_ -in @("copaw", "qwenpaw") } {
                     $result = docker exec $Container curl -sf http://127.0.0.1:18799/api/agents 2>$null
                     if ($result -match '"agents"') {
@@ -1326,6 +1339,7 @@ AGENTTEAMS_OPENHUMAN_WORKER_IMAGE=$($Config.OPENHUMAN_WORKER_IMAGE)
 AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=$($Config.DEEPSEEK_HARNESS_WORKER_IMAGE)
 AGENTTEAMS_CODEX_WORKER_IMAGE=$($Config.CODEX_WORKER_IMAGE)
 AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($Config.CLAUDECODE_WORKER_IMAGE)
+AGENTTEAMS_ANTIGRAVITY_IMAGE=$($Config.ANTIGRAVITY_IMAGE)
 
 # Manager runtime (qwenpaw | openclaw | copaw | hermes | deepseek-harness | codex)
 AGENTTEAMS_MANAGER_RUNTIME=$($Config.MANAGER_RUNTIME)
@@ -2097,6 +2111,12 @@ function Step-Existing {
 }
 
 function Step-Llm {
+    if ($env:AGENTTEAMS_MANAGER_RUNTIME -eq 'antigravity' -and -not $script:AGENTTEAMS_UPGRADE -and -not $env:AGENTTEAMS_LLM_API_KEY) {
+        foreach ($key in @('LLM_PROVIDER', 'DEFAULT_MODEL', 'LLM_API_KEY', 'OPENAI_BASE_URL', 'EMBEDDING_MODEL')) {
+            $script:config[$key] = ''
+        }
+        return
+    }
     Write-Log (Get-Msg "llm.title")
 
     if ($script:AGENTTEAMS_NON_INTERACTIVE -or $script:AGENTTEAMS_QUICKSTART) {
@@ -3112,6 +3132,7 @@ function Install-Manager {
     $config.DEEPSEEK_HARNESS_WORKER_IMAGE = $script:DEEPSEEK_HARNESS_WORKER_IMAGE
     $config.CODEX_WORKER_IMAGE = $script:CODEX_WORKER_IMAGE
     $config.CLAUDECODE_WORKER_IMAGE = $script:CLAUDECODE_WORKER_IMAGE
+    $config.ANTIGRAVITY_IMAGE = $env:AGENTTEAMS_ANTIGRAVITY_IMAGE
     $config.MANAGER_QWENPAW_IMAGE = $script:MANAGER_QWENPAW_IMAGE
     $config.MANAGER_COPAW_IMAGE = $script:MANAGER_COPAW_IMAGE
 
@@ -3136,6 +3157,7 @@ function Install-Manager {
         "deepseek-harness" { if ($env:AGENTTEAMS_INSTALL_MANAGER_IMAGE) { $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE } else { $script:DEEPSEEK_HARNESS_WORKER_IMAGE } }
         "codex" { if ($env:AGENTTEAMS_INSTALL_MANAGER_IMAGE) { $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE } else { $script:CODEX_WORKER_IMAGE } }
         "claudecode" { if ($env:AGENTTEAMS_INSTALL_MANAGER_IMAGE) { $env:AGENTTEAMS_INSTALL_MANAGER_IMAGE } else { $script:CLAUDECODE_WORKER_IMAGE } }
+        "antigravity" { $config.ANTIGRAVITY_IMAGE }
         default { $script:MANAGER_IMAGE }
     }
     $portPrefix = if ($config.LOCAL_ONLY -eq "1") { "127.0.0.1:" } else { "" }
@@ -3535,6 +3557,7 @@ function Install-Manager {
             "-e", "AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=$($script:DEEPSEEK_HARNESS_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_CODEX_WORKER_IMAGE=$($script:CODEX_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($script:CLAUDECODE_WORKER_IMAGE)",
+            "-e", "AGENTTEAMS_ANTIGRAVITY_IMAGE=$($config.ANTIGRAVITY_IMAGE)",
             "-e", "AGENTTEAMS_MATRIX_DOMAIN=$matrixDomain",
             "-e", "AGENTTEAMS_ELEMENT_HOMESERVER_URL=http://127.0.0.1:$($config.PORT_GATEWAY)",
             "-e", "AGENTTEAMS_MATRIX_URL=http://127.0.0.1:6167",
