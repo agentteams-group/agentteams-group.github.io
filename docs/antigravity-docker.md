@@ -18,6 +18,18 @@ environment variables before running the Bash or PowerShell installer.
 | AGENTTEAMS_DEFAULT_WORKER_RUNTIME | antigravity |
 | AGENTTEAMS_MATRIX_E2EE | 0 |
 
+For unified entry, build Dashboard with `--build-arg NEXT_PUBLIC_BASE_PATH=/dashboard`.
+The installer checks its image label before starting services. For local Bash
+tests, tag all three images under `agentteams/` (for example,
+`agentteams/antigravity:local-20261226190147`) to use the local Docker cache.
+Use a new resource prefix, unused ports and a fresh data volume name. Let
+the installer create the volume.
+
+使用统一入口时，构建 Dashboard 需传入 `--build-arg NEXT_PUBLIC_BASE_PATH=/dashboard`，
+安装器会在启动前检查镜像标签。用 Bash 在本机测试时，三个镜像均使用
+`agentteams/` 前缀，安装器就可以直接使用本地镜像。请指定独立的资源前缀、
+未占用端口和新的数据卷名称，让安装器创建数据卷。
+
 For a fresh native installation, leave the model API key unset. When the login
 socket is ready, open Model Connections in Dashboard, select the Manager and
 complete Google sign-in. Enter the one-time code only in the secure form.
