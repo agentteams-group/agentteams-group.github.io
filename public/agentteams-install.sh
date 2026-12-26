@@ -55,6 +55,7 @@
 #   AGENTTEAMS_INSTALL_DEEPSEEK_HARNESS_WORKER_IMAGE Override experimental DeepSeek Harness worker image
 #   AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE Override Codex worker image
 #   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
+#   AGENTTEAMS_ANTIGRAVITY_IMAGE Operator-supplied native Docker image for all three roles
 #   AGENTTEAMS_NACOS_REGISTRY_URI          Default Nacos registry URI for Worker market search/import
 #                                      (default: nacos://market.agentteams.io:80/public)
 #   AGENTTEAMS_NACOS_USERNAME              Default Nacos username for nacos:// package imports (optional)
@@ -1696,6 +1697,7 @@ manager_image_for_runtime() {
         deepseek-harness) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${DEEPSEEK_HARNESS_WORKER_IMAGE}}" ;;
         codex) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${CODEX_WORKER_IMAGE}}" ;;
         claudecode) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${CLAUDECODE_WORKER_IMAGE}}" ;;
+        antigravity) printf '%s' "${AGENTTEAMS_ANTIGRAVITY_IMAGE:-}" ;;
         openhuman) printf '%s' "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${OPENHUMAN_WORKER_IMAGE}}" ;;
         *) printf '%s' "${MANAGER_IMAGE}" ;;
     esac
@@ -1703,6 +1705,13 @@ manager_image_for_runtime() {
 
 validate_manager_runtime() {
     local runtime="${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}"
+    if [ "$runtime" = antigravity ] || [ "${AGENTTEAMS_DEFAULT_WORKER_RUNTIME:-}" = antigravity ]; then
+        [ -n "${AGENTTEAMS_ANTIGRAVITY_IMAGE:-}" ] || die "Set AGENTTEAMS_ANTIGRAVITY_IMAGE for Antigravity."
+        [ "${AGENTTEAMS_USE_EMBEDDED:-1}" = 1 ] || die "Antigravity requires the embedded Docker Controller."
+        case "${AGENTTEAMS_MATRIX_E2EE:-0}" in
+            1|true) die "Antigravity requires AGENTTEAMS_MATRIX_E2EE=0." ;;
+        esac
+    fi
     local version="${AGENTTEAMS_VERSION:-${AGENTTEAMS_KNOWN_STABLE_VERSION:-v1.2.7}}"
     [ "${version}" != latest ] || version="${AGENTTEAMS_KNOWN_STABLE_VERSION}"
     if [ "${runtime}" = "codex" ] && _ver_lt "${version}" v1.2.8 && { [ -z "${AGENTTEAMS_INSTALL_MANAGER_IMAGE:-${AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE:-${AGENTTEAMS_CODEX_WORKER_IMAGE:-}}}" ] || [ -z "${AGENTTEAMS_INSTALL_EMBEDDED_IMAGE:-}" ]; }; then
@@ -1966,6 +1975,12 @@ wait_manager_ready() {
     local runtime="${AGENTTEAMS_MANAGER_RUNTIME:-qwenpaw}"
     while [ "${elapsed}" -lt "${timeout}" ]; do
         case "${runtime}" in
+            antigravity)
+                if ${DOCKER_CMD} exec "${container}" test -S /dev/shm/at-native/control 2>/dev/null; then
+                    log "Antigravity login is available. Open Dashboard → Model Connections to authorize this Manager."
+                    return 0
+                fi
+                ;;
             copaw|qwenpaw)
                 if ${DOCKER_CMD} exec "${container}" curl -sf http://127.0.0.1:18799/api/agents 2>/dev/null | grep -q '"agents"'; then
                     log "$(msg install.wait_ready.ok)"
@@ -2921,6 +2936,11 @@ apply_existing_choice() {
 }
 
 step_llm() {
+    if [ "${AGENTTEAMS_MANAGER_RUNTIME:-}" = antigravity ] && [ "${AGENTTEAMS_UPGRADE:-0}" != 1 ] && [ -z "${AGENTTEAMS_LLM_API_KEY:-}" ]; then
+        export AGENTTEAMS_LLM_PROVIDER="" AGENTTEAMS_DEFAULT_MODEL="" AGENTTEAMS_LLM_API_KEY=""
+        export AGENTTEAMS_OPENAI_BASE_URL="" AGENTTEAMS_EMBEDDING_MODEL=""
+        return 0
+    fi
     if [ "${AGENTTEAMS_NON_INTERACTIVE}" = "1" ] || [ "${AGENTTEAMS_QUICKSTART}" = "1" ]; then
         if [ "${AGENTTEAMS_LANGUAGE}" = "zh" ]; then
             AGENTTEAMS_LLM_PROVIDER="${AGENTTEAMS_LLM_PROVIDER:-openai-compat}"
@@ -5113,6 +5133,7 @@ AGENTTEAMS_OPENHUMAN_WORKER_IMAGE=${OPENHUMAN_WORKER_IMAGE}
 AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=${DEEPSEEK_HARNESS_WORKER_IMAGE}
 AGENTTEAMS_CODEX_WORKER_IMAGE=${CODEX_WORKER_IMAGE}
 AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=${CLAUDECODE_WORKER_IMAGE}
+AGENTTEAMS_ANTIGRAVITY_IMAGE=${AGENTTEAMS_ANTIGRAVITY_IMAGE:-}
 
 # Default Worker runtime (qwenpaw | openclaw | hermes | copaw | deepseek-harness [experimental])
 AGENTTEAMS_DEFAULT_WORKER_RUNTIME=${AGENTTEAMS_DEFAULT_WORKER_RUNTIME:-codex}
@@ -5411,6 +5432,7 @@ CREDEOF
             -e "${_ctrl_env_prefix}DEEPSEEK_HARNESS_WORKER_IMAGE=${DEEPSEEK_HARNESS_WORKER_IMAGE}"
             -e "${_ctrl_env_prefix}CODEX_WORKER_IMAGE=${CODEX_WORKER_IMAGE}"
             -e "${_ctrl_env_prefix}CLAUDECODE_WORKER_IMAGE=${CLAUDECODE_WORKER_IMAGE}"
+            -e "${_ctrl_env_prefix}ANTIGRAVITY_IMAGE=${AGENTTEAMS_ANTIGRAVITY_IMAGE:-}"
             -e "${_ctrl_env_prefix}MATRIX_DOMAIN=${_matrix_domain}"
             -e "${_ctrl_env_prefix}ELEMENT_HOMESERVER_URL=http://127.0.0.1:${AGENTTEAMS_PORT_GATEWAY}"
             -e "${_ctrl_env_prefix}MATRIX_URL=http://127.0.0.1:6167"
