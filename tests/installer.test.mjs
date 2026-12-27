@@ -160,7 +160,7 @@ const harnessImages = {
   CODEX_WORKER_IMAGE: 'codex',
 };
 function resolvedImages(env = {}, installer = source) {
-  const names = [...Object.keys(harnessImages), 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE', 'CLAUDECODE_WORKER_IMAGE'];
+  const names = [...Object.keys(harnessImages), 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE', 'CLAUDECODE_WORKER_IMAGE', 'ANTIGRAVITY_IMAGE', 'QODER_SUBSCRIPTION_IMAGE'];
   const result = shell(`${installer.slice(0, installer.indexOf('\n_normalize_version()')).replace('website_main() {\n', '')}
     ${shellFunction('_normalize_version', installer)}
     ${shellFunction('_ver_lt', installer)}
@@ -217,9 +217,11 @@ test('promoted Harness defaults retain all explicit Worker and Manager image ove
     [...Object.keys(harnessImages), 'MANAGER_IMAGE', 'MANAGER_QWENPAW_IMAGE', 'CLAUDECODE_WORKER_IMAGE']
       .map((name) => [`AGENTTEAMS_INSTALL_${name}`, `custom.example/${name.toLowerCase()}:pinned`]),
   );
+  overrides.AGENTTEAMS_ANTIGRAVITY_IMAGE = 'custom.example/antigravity:pinned';
+  overrides.AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE = 'custom.example/qoder:pinned';
   const images = resolvedImages(overrides);
   for (const [name, image] of Object.entries(images)) {
-    assert.equal(image, overrides[`AGENTTEAMS_INSTALL_${name}`]);
+    assert.equal(image, overrides[`AGENTTEAMS_INSTALL_${name}`] ?? overrides[`AGENTTEAMS_${name}`]);
   }
 });
 
@@ -278,4 +280,16 @@ test('preview defaults to Flash and retains explicit models during upgrade', () 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), expected);
   }
+});
+
+test('subscription images follow Core from v1.3.2 and preserve overrides', () => {
+  const previous = resolvedImages({ AGENTTEAMS_VERSION: 'v1.3.1' });
+  assert.equal(previous.ANTIGRAVITY_IMAGE, '');
+  assert.equal(previous.QODER_SUBSCRIPTION_IMAGE, '');
+  const current = resolvedImages({}, prepareCoreInstaller(source, 'sh', metadata.version, 'v1.3.2'));
+  assert.equal(current.ANTIGRAVITY_IMAGE, 'registry.example/agentteams/agentteams-harness-antigravity:v1.3.2');
+  assert.equal(current.QODER_SUBSCRIPTION_IMAGE, 'registry.example/agentteams/agentteams-harness-qoder:v1.3.2');
+  const pinned = resolvedImages({ AGENTTEAMS_VERSION: 'v1.3.3', AGENTTEAMS_ANTIGRAVITY_IMAGE: 'custom:1', AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE: 'custom:2' });
+  assert.equal(pinned.ANTIGRAVITY_IMAGE, 'custom:1');
+  assert.equal(pinned.QODER_SUBSCRIPTION_IMAGE, 'custom:2');
 });

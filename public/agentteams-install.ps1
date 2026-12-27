@@ -49,7 +49,8 @@
 #   AGENTTEAMS_INSTALL_DEEPSEEK_HARNESS_WORKER_IMAGE Override experimental DeepSeek Harness worker image
 #   AGENTTEAMS_INSTALL_CODEX_WORKER_IMAGE Override Codex worker image
 #   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
-#   AGENTTEAMS_ANTIGRAVITY_IMAGE Operator-supplied native Docker image for all three roles
+#   AGENTTEAMS_ANTIGRAVITY_IMAGE Override the Antigravity image for all three roles
+#   AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE Override the Qoder Leader and Worker image
 #   AGENTTEAMS_PORT_GATEWAY       Host port for Higress gateway (default: 18080)
 #   AGENTTEAMS_PORT_HTTPS         Optional unified HTTPS host port (e.g. 8443). Configure the certificate in Dashboard.
 #   AGENTTEAMS_PORT_CONSOLE       Host port for Higress console (default: 18001)
@@ -1022,7 +1023,26 @@ function Resolve-EmbeddedImage {
     Exit-Script 1
 }
 
+function Resolve-SubscriptionImages {
+    # Save only explicit overrides in the env file. Resolve defaults for this launch.
+    foreach ($key in @('ANTIGRAVITY_IMAGE', 'QODER_SUBSCRIPTION_IMAGE')) {
+        $image = [Environment]::GetEnvironmentVariable("AGENTTEAMS_$key", 'Process')
+        if (-not $image -and $script:AGENTTEAMS_VERSION -match '^v?(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$' -and [version]$Matches[1] -ge [version]'1.3.2') {
+            $runtime = if ($key -eq 'ANTIGRAVITY_IMAGE') { 'antigravity' } else { 'qoder' }
+            $image = "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-harness-${runtime}:$($script:AGENTTEAMS_VERSION)"
+        }
+        $script:config[$key] = $image
+    }
+}
+
 function Assert-ManagerRuntime {
+    if ($script:config.MANAGER_RUNTIME -in @('qoder', 'qoder-subscription')) { throw 'Qoder supports only Leaders and Workers.' }
+    if ($script:config.DEFAULT_WORKER_RUNTIME -eq 'qoder') { throw 'Use qoder-subscription for Qoder.' }
+    if ($script:config.DEFAULT_WORKER_RUNTIME -eq 'qoder-subscription') {
+        if (-not $script:config.QODER_SUBSCRIPTION_IMAGE) { throw 'Set AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE for Qoder.' }
+        if ($script:AGENTTEAMS_USE_EMBEDDED -ne '1') { throw 'Qoder requires the embedded Docker Controller.' }
+        if ($script:config.MATRIX_E2EE -in @('1','true')) { throw 'Qoder requires AGENTTEAMS_MATRIX_E2EE=0.' }
+    }
     if ($script:config.MANAGER_RUNTIME -eq 'antigravity' -or $script:config.DEFAULT_WORKER_RUNTIME -eq 'antigravity') {
         if (-not $script:config.ANTIGRAVITY_IMAGE) { throw 'Set AGENTTEAMS_ANTIGRAVITY_IMAGE for Antigravity.' }
         if ($script:AGENTTEAMS_USE_EMBEDDED -ne '1') { throw 'Antigravity requires the embedded Docker Controller.' }
@@ -1339,7 +1359,8 @@ AGENTTEAMS_OPENHUMAN_WORKER_IMAGE=$($Config.OPENHUMAN_WORKER_IMAGE)
 AGENTTEAMS_DEEPSEEK_HARNESS_WORKER_IMAGE=$($Config.DEEPSEEK_HARNESS_WORKER_IMAGE)
 AGENTTEAMS_CODEX_WORKER_IMAGE=$($Config.CODEX_WORKER_IMAGE)
 AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($Config.CLAUDECODE_WORKER_IMAGE)
-AGENTTEAMS_ANTIGRAVITY_IMAGE=$($Config.ANTIGRAVITY_IMAGE)
+AGENTTEAMS_ANTIGRAVITY_IMAGE=$env:AGENTTEAMS_ANTIGRAVITY_IMAGE
+AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE=$env:AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE
 
 # Manager runtime (qwenpaw | openclaw | copaw | hermes | deepseek-harness | codex)
 AGENTTEAMS_MANAGER_RUNTIME=$($Config.MANAGER_RUNTIME)
@@ -3132,7 +3153,7 @@ function Install-Manager {
     $config.DEEPSEEK_HARNESS_WORKER_IMAGE = $script:DEEPSEEK_HARNESS_WORKER_IMAGE
     $config.CODEX_WORKER_IMAGE = $script:CODEX_WORKER_IMAGE
     $config.CLAUDECODE_WORKER_IMAGE = $script:CLAUDECODE_WORKER_IMAGE
-    $config.ANTIGRAVITY_IMAGE = $env:AGENTTEAMS_ANTIGRAVITY_IMAGE
+    Resolve-SubscriptionImages
     $config.MANAGER_QWENPAW_IMAGE = $script:MANAGER_QWENPAW_IMAGE
     $config.MANAGER_COPAW_IMAGE = $script:MANAGER_COPAW_IMAGE
 
@@ -3558,6 +3579,7 @@ function Install-Manager {
             "-e", "AGENTTEAMS_CODEX_WORKER_IMAGE=$($script:CODEX_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($script:CLAUDECODE_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_ANTIGRAVITY_IMAGE=$($config.ANTIGRAVITY_IMAGE)",
+            "-e", "AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE=$($config.QODER_SUBSCRIPTION_IMAGE)",
             "-e", "AGENTTEAMS_MATRIX_DOMAIN=$matrixDomain",
             "-e", "AGENTTEAMS_ELEMENT_HOMESERVER_URL=http://127.0.0.1:$($config.PORT_GATEWAY)",
             "-e", "AGENTTEAMS_MATRIX_URL=http://127.0.0.1:6167",

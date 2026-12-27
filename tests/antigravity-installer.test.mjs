@@ -48,3 +48,50 @@ test('PowerShell starts keyless and checks native Docker prerequisites', {
   ].join('\n')], { env, encoding: 'utf8' })
   assert.equal(run.status, 0, run.stderr)
 })
+
+test('PowerShell follows Core across upgrades and keeps explicit subscription images', {
+  skip: spawnSync('pwsh', ['-Version']).error?.code === 'ENOENT'
+}, () => {
+  const code = functionsFrom('ps1', ['Resolve-SubscriptionImages', 'Assert-ManagerRuntime'])
+  const run = spawnSync('pwsh', ['-NoProfile', '-Command', code + '\n' + [
+    "$ErrorActionPreference = 'Stop'",
+    "$config = @{MANAGER_RUNTIME='antigravity'; DEFAULT_WORKER_RUNTIME='qoder-subscription'}",
+    "$AGENTTEAMS_USE_EMBEDDED='1'",
+    "$AGENTTEAMS_REGISTRY='reg'",
+    "$AGENTTEAMS_VERSION='v1.3.1'",
+    'Resolve-SubscriptionImages',
+    'if ($config.QODER_SUBSCRIPTION_IMAGE -or $config.ANTIGRAVITY_IMAGE) { exit 1 }',
+    "$AGENTTEAMS_VERSION='v1.3.2'",
+    'Resolve-SubscriptionImages',
+    'Assert-ManagerRuntime',
+    "if ($config.QODER_SUBSCRIPTION_IMAGE -ne 'reg/agentteams/agentteams-harness-qoder:v1.3.2') { exit 2 }",
+    "if ($config.ANTIGRAVITY_IMAGE -ne 'reg/agentteams/agentteams-harness-antigravity:v1.3.2') { exit 3 }",
+    "$AGENTTEAMS_VERSION='v1.3.3'",
+    "$env:AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE='custom:1'",
+    'Resolve-SubscriptionImages',
+    "if ($config.QODER_SUBSCRIPTION_IMAGE -ne 'custom:1' -or $config.ANTIGRAVITY_IMAGE -notlike '*:v1.3.3') { exit 4 }",
+    "$config.MANAGER_RUNTIME='qoder-subscription'",
+    'try { Assert-ManagerRuntime; exit 5 } catch { if ($_ -notmatch "Leaders") {throw} }',
+    "$config.MANAGER_RUNTIME='hermes'; $config.MATRIX_E2EE='1'",
+    'try { Assert-ManagerRuntime; exit 6 } catch { if ($_ -notmatch "E2EE") {throw} }',
+    'exit 0'
+  ].join('\n')], {env, encoding:'utf8'})
+  assert.equal(run.status, 0, run.stderr)
+})
+
+test('Bash accepts only Qoder subscription Workers on unencrypted embedded Docker', () => {
+  const code = functionsFrom('sh', ['validate_manager_runtime'])
+  const run = spawnSync('bash', ['-ec', code + '\n' + [
+    'die() { exit 9; }',
+    'AGENTTEAMS_MANAGER_RUNTIME=hermes',
+    'AGENTTEAMS_DEFAULT_WORKER_RUNTIME=qoder-subscription',
+    'if (validate_manager_runtime); then exit 1; fi',
+    'QODER_SUBSCRIPTION_IMAGE=fixture:1',
+    'validate_manager_runtime',
+    'if (AGENTTEAMS_MATRIX_E2EE=1 validate_manager_runtime); then exit 2; fi',
+    'if (AGENTTEAMS_USE_EMBEDDED=0 validate_manager_runtime); then exit 3; fi',
+    'if (AGENTTEAMS_MANAGER_RUNTIME=qoder-subscription validate_manager_runtime); then exit 4; fi',
+    'if (AGENTTEAMS_DEFAULT_WORKER_RUNTIME=qoder validate_manager_runtime); then exit 5; fi'
+  ].join('\n')], {env, encoding:'utf8'})
+  assert.equal(run.status, 0, run.stderr)
+})

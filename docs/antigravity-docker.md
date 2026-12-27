@@ -1,13 +1,12 @@
-# Antigravity on Docker / Docker 安装 Antigravity
+# Google Antigravity and Qoder on Docker / Docker 订阅运行时
 
-Experimental. Use the [matching embedded Controller](https://github.com/agentscope-ai/AgentTeams/pull/2045),
-[Dashboard](https://github.com/agentteams-group/agentteams-dashboard/pull/451) and
-[trusted Harness image](https://github.com/agentteams-group/agentteams-harness-antigravity/pull/1).
-The default release images do not include this integration. Set the following
-environment variables before running the Bash or PowerShell installer.
+Starting with v1.3.2, the Bash and PowerShell installers select matching Docker images. Antigravity supports all three roles. Qoder subscription supports Leaders and Workers. Choose `qoder-subscription` and authorize each Worker separately. Keep Matrix E2EE off.
 
-实验功能。请使用上方三个链接对应的版本构建镜像，默认发布版还没有这项功能。
-运行 Bash 或 PowerShell 安装脚本前，请先设置以下环境变量。
+v1.3.2 镜像发布后，Bash 和 PowerShell 安装器会自动选用同版本镜像。Google Antigravity 支持 Manager、负责人和成员。Qoder 支持负责人和成员，选择 `qoder-subscription` 后逐个授权。请关闭 Matrix 端到端加密。自定义镜像可设置 `AGENTTEAMS_ANTIGRAVITY_IMAGE` 或 `AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE`。
+
+[Build and sign in before publication / 发布前本地构建和手机授权](https://github.com/agentscope-ai/AgentTeams/blob/main/docs/usage/integrations/subscription-harnesses.md)
+
+## Local Antigravity example / Antigravity 本地示例
 
 | Environment | Value / 取值 |
 | --- | --- |
