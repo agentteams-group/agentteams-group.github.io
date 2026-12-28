@@ -51,6 +51,8 @@
 #   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
 #   AGENTTEAMS_ANTIGRAVITY_IMAGE Override the Antigravity image for all three roles
 #   AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE Override the Qoder Leader and Worker image
+#   AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE Dedicated DeepSeek ChatGPT Worker image (no default)
+#   AGENTTEAMS_QWENPAW_CHATGPT_IMAGE Dedicated QwenPaw ChatGPT Worker image (no default)
 #   AGENTTEAMS_PORT_GATEWAY       Host port for Higress gateway (default: 18080)
 #   AGENTTEAMS_PORT_HTTPS         Optional unified HTTPS host port (e.g. 8443). Configure the certificate in Dashboard.
 #   AGENTTEAMS_PORT_CONSOLE       Host port for Higress console (default: 18001)
@@ -1033,6 +1035,10 @@ function Resolve-SubscriptionImages {
         }
         $script:config[$key] = $image
     }
+    # The ChatGPT variants are operator-built and have no release defaults.
+    foreach ($key in @('QWENPAW_CHATGPT_IMAGE', 'DEEPSEEK_CHATGPT_IMAGE')) {
+        $script:config[$key] = [Environment]::GetEnvironmentVariable("AGENTTEAMS_$key", 'Process')
+    }
 }
 
 function Assert-ManagerRuntime {
@@ -1361,6 +1367,8 @@ AGENTTEAMS_CODEX_WORKER_IMAGE=$($Config.CODEX_WORKER_IMAGE)
 AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($Config.CLAUDECODE_WORKER_IMAGE)
 AGENTTEAMS_ANTIGRAVITY_IMAGE=$env:AGENTTEAMS_ANTIGRAVITY_IMAGE
 AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE=$env:AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE
+AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE=$env:AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE
+AGENTTEAMS_QWENPAW_CHATGPT_IMAGE=$env:AGENTTEAMS_QWENPAW_CHATGPT_IMAGE
 
 # Manager runtime (qwenpaw | openclaw | copaw | hermes | deepseek-harness | codex)
 AGENTTEAMS_MANAGER_RUNTIME=$($Config.MANAGER_RUNTIME)
@@ -3580,6 +3588,8 @@ function Install-Manager {
             "-e", "AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=$($script:CLAUDECODE_WORKER_IMAGE)",
             "-e", "AGENTTEAMS_ANTIGRAVITY_IMAGE=$($config.ANTIGRAVITY_IMAGE)",
             "-e", "AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE=$($config.QODER_SUBSCRIPTION_IMAGE)",
+            "-e", "AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE=$($config.DEEPSEEK_CHATGPT_IMAGE)",
+            "-e", "AGENTTEAMS_QWENPAW_CHATGPT_IMAGE=$($config.QWENPAW_CHATGPT_IMAGE)",
             "-e", "AGENTTEAMS_MATRIX_DOMAIN=$matrixDomain",
             "-e", "AGENTTEAMS_ELEMENT_HOMESERVER_URL=http://127.0.0.1:$($config.PORT_GATEWAY)",
             "-e", "AGENTTEAMS_MATRIX_URL=http://127.0.0.1:6167",

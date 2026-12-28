@@ -95,3 +95,56 @@ test('Bash accepts only Qoder subscription Workers on unencrypted embedded Docke
   ].join('\n')], {env, encoding:'utf8'})
   assert.equal(run.status, 0, run.stderr)
 })
+
+for (const key of ['QWENPAW_CHATGPT_IMAGE', 'DEEPSEEK_CHATGPT_IMAGE']) {
+  const name = 'AGENTTEAMS_' + key
+  const image = 'registry.local:5000/worker@sha256:' + 'a'.repeat(64)
+  const saved = name + '=' + image
+
+  test('Bash saves, restores and forwards ' + name + ' only when configured', () => {
+    const source = readFileSync(new URL('../public/install.sh', import.meta.url), 'utf8')
+    const setting = source.split('\n').find(line => line.startsWith(name + '='))
+    const argument = source.split('\n').find(line => line.includes('-e "${_ctrl_env_prefix}' + key + '='))
+    assert.ok(setting && argument)
+    const code = functionsFrom('sh', ['load_upgrade_config']) + '\n' + [
+      '_ctrl_env_prefix=AGENTTEAMS_',
+      'emit() { echo "' + setting + '"; set -- ' + argument.trim() + '; echo "$2"; }',
+      'emit',
+      'load_upgrade_config /dev/null/nonexistent',
+      'emit',
+      '_INSTALL_ENV_KEYS=" ' + name + ' "',
+      name + '=custom:2',
+      'load_upgrade_config /dev/null/nonexistent',
+      'emit'
+    ].join('\n')
+    const run = spawnSync('bash', ['-ec', code], {env: {...env, AGENTTEAMS_RECOVERED_CONFIG: saved}, encoding: 'utf8'})
+    assert.equal(run.status, 0, run.stderr)
+    assert.deepEqual(run.stdout.trim().split('\n'), [name + '=', saved, name + '=custom:2'].flatMap(item => [item, item]))
+  })
+
+  test('PowerShell saves, restores and forwards ' + name + ' only when configured', {
+    skip: spawnSync('pwsh', ['-Version']).error?.code === 'ENOENT'
+  }, () => {
+    const source = readFileSync(new URL('../public/install.ps1', import.meta.url), 'utf8')
+    const setting = source.split('\n').find(line => line.startsWith(name + '='))
+    const argument = source.split('\n').find(line => line.includes('"-e", "' + name + '='))
+    assert.ok(setting && argument)
+    const code = functionsFrom('ps1', ['Load-UpgradeConfig', 'Resolve-SubscriptionImages']) + '\n' + [
+      "$ErrorActionPreference='Stop'",
+      "$config=@{}; $InstallEnvKeys=@{}; $AGENTTEAMS_VERSION='v1.3.2'",
+      "$AGENTTEAMS_ENV_FILE='missing-chatgpt-fixture.env'",
+      "$RecoveredConfig='" + saved + "'",
+      'function Emit-Image { Resolve-SubscriptionImages; "' + setting + '"; @(' + argument.trim().replace(/,$/, '') + ')[1] }',
+      'Emit-Image',
+      'Load-UpgradeConfig',
+      'Emit-Image',
+      '$InstallEnvKeys.' + name + '=$true',
+      '$env:' + name + "='custom:2'",
+      'Load-UpgradeConfig',
+      'Emit-Image'
+    ].join('\n')
+    const run = spawnSync('pwsh', ['-NoProfile', '-Command', code], {env, encoding: 'utf8'})
+    assert.equal(run.status, 0, run.stderr)
+    assert.deepEqual(run.stdout.trim().split(/\r?\n/), [name + '=', saved, name + '=custom:2'].flatMap(item => [item, item]))
+  })
+}

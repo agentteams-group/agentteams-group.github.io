@@ -54,6 +54,19 @@ DeepSeek Harness 和 Codex 不支持 Matrix E2EE，请设置 `AGENTTEAMS_MATRIX_
 本次支持启动时选择运行时，不承诺跨 Harness 热切换时转移会话游标；
 相关重放问题见 [AgentTeams #1631](https://github.com/agentscope-ai/AgentTeams/issues/1631)。
 
+## 为 QwenPaw 和 DeepSeek Worker 配置 ChatGPT 订阅
+
+使用支持浏览器授权的 Core 和 Dashboard，在运行 Bash 或 PowerShell 安装器前，按需设置下列环境变量。可以只配置其中一项。
+
+| Worker 运行时 | 专用镜像变量 |
+| --- | --- |
+| `qwenpaw-chatgpt` | `AGENTTEAMS_QWENPAW_CHATGPT_IMAGE` |
+| `deepseek-harness-chatgpt` | `AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE` |
+
+按 [Core 订阅镜像构建说明](https://github.com/agentscope-ai/AgentTeams/blob/main/shared/chatgpt/README.md) 准备对应镜像，建议用不可变摘要指定。安装器将显式配置保存到实例环境文件并传给 Docker 控制端，升级时沿用，调用时传入的新值优先。未配置的订阅镜像留空。普通 Worker 的镜像选择和 Codex 设备码登录不受影响。
+
+创建订阅 Worker 后，在本机通过 `http://127.0.0.1` 和实际端口打开 Dashboard。每个成员分别授权，使用统一入口时保留 `/dashboard/` 路径。
+
 ## Dashboard 独立启动
 
 Dashboard 入口为 `https://agentteams.cloud/agentteams-dashboard.sh`，完整文件为
