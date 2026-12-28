@@ -57,6 +57,8 @@
 #   AGENTTEAMS_INSTALL_CLAUDECODE_WORKER_IMAGE Override Claude Code worker image
 #   AGENTTEAMS_ANTIGRAVITY_IMAGE Override the Antigravity image for all three roles
 #   AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE Override the Qoder Leader and Worker image
+#   AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE Dedicated DeepSeek ChatGPT Worker image (no default)
+#   AGENTTEAMS_QWENPAW_CHATGPT_IMAGE Dedicated QwenPaw ChatGPT Worker image (no default)
 #   AGENTTEAMS_NACOS_REGISTRY_URI          Default Nacos registry URI for Worker market search/import
 #                                      (default: nacos://market.agentteams.io:80/public)
 #   AGENTTEAMS_NACOS_USERNAME              Default Nacos username for nacos:// package imports (optional)
@@ -5151,6 +5153,8 @@ AGENTTEAMS_CODEX_WORKER_IMAGE=${CODEX_WORKER_IMAGE}
 AGENTTEAMS_CLAUDECODE_WORKER_IMAGE=${CLAUDECODE_WORKER_IMAGE}
 AGENTTEAMS_ANTIGRAVITY_IMAGE=${AGENTTEAMS_ANTIGRAVITY_IMAGE:-}
 AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE=${AGENTTEAMS_QODER_SUBSCRIPTION_IMAGE:-}
+AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE=${AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE:-}
+AGENTTEAMS_QWENPAW_CHATGPT_IMAGE=${AGENTTEAMS_QWENPAW_CHATGPT_IMAGE:-}
 
 # Default Worker runtime (qwenpaw | openclaw | hermes | copaw | deepseek-harness [experimental])
 AGENTTEAMS_DEFAULT_WORKER_RUNTIME=${AGENTTEAMS_DEFAULT_WORKER_RUNTIME:-codex}
@@ -5451,6 +5455,8 @@ CREDEOF
             -e "${_ctrl_env_prefix}CLAUDECODE_WORKER_IMAGE=${CLAUDECODE_WORKER_IMAGE}"
             -e "${_ctrl_env_prefix}ANTIGRAVITY_IMAGE=${ANTIGRAVITY_IMAGE:-}"
             -e "${_ctrl_env_prefix}QODER_SUBSCRIPTION_IMAGE=${QODER_SUBSCRIPTION_IMAGE:-}"
+            -e "${_ctrl_env_prefix}DEEPSEEK_CHATGPT_IMAGE=${AGENTTEAMS_DEEPSEEK_CHATGPT_IMAGE:-}"
+            -e "${_ctrl_env_prefix}QWENPAW_CHATGPT_IMAGE=${AGENTTEAMS_QWENPAW_CHATGPT_IMAGE:-}"
             -e "${_ctrl_env_prefix}MATRIX_DOMAIN=${_matrix_domain}"
             -e "${_ctrl_env_prefix}ELEMENT_HOMESERVER_URL=http://127.0.0.1:${AGENTTEAMS_PORT_GATEWAY}"
             -e "${_ctrl_env_prefix}MATRIX_URL=http://127.0.0.1:6167"
