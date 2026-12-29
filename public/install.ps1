@@ -4117,7 +4117,18 @@ function Initialize-UnifiedEntry {
     if ($env:AGENTTEAMS_ENTRY_EXTERNAL_URL) { $script:config.ENTRY_EXTERNAL_URL = $env:AGENTTEAMS_ENTRY_EXTERNAL_URL }
     $rootImage = "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:$($script:config.DASHBOARD_VERSION)"
     if (-not $script:config.DASHBOARD_IMAGE -or $script:config.DASHBOARD_IMAGE -in @($rootImage, "$rootImage-unified")) {
-        $script:config.DASHBOARD_IMAGE = if ($choice -eq '1') { "$rootImage-unified" } else { $rootImage }
+        $dash = [regex]::Match($script:config.DASHBOARD_VERSION, '^v?(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$')
+        $pinned = $script:InstallEnvKeys -and ($script:InstallEnvKeys.ContainsKey('AGENTTEAMS_DASHBOARD_VERSION') -or $script:InstallEnvKeys.ContainsKey('AGENTTEAMS_DASHBOARD_IMAGE'))
+        if ($choice -eq '1' -and -not $pinned -and $match.Success -and $dash.Success -and
+            [version]$match.Groups[1].Value -ge [version]'1.4.7' -and
+            [version]$dash.Groups[1].Value -ge [version]'1.4.6' -and
+            [version]$match.Groups[1].Value -ge [version]$dash.Groups[1].Value) {
+            $script:config.DASHBOARD_VERSION = $version
+            $rootImage = "$($script:AGENTTEAMS_REGISTRY)/agentteams/agentteams-dashboard:$version"
+        } elseif ($choice -eq '1' -and $dash.Success -and [version]$dash.Groups[1].Value -lt [version]'1.4.7') {
+            $rootImage = "$rootImage-unified"
+        }
+        $script:config.DASHBOARD_IMAGE = $rootImage
     }
 }
 
