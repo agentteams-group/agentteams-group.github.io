@@ -245,3 +245,28 @@ code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospac
   html { scroll-behavior: auto; }
   .button { transition: none; }
 }
+
+.home-page .header-shell { background: #09171e; }
+.home-page .header { min-height: 64px; border: 0; }
+.menu-toggle { display: none; }
+@media (min-width: 761px) {
+  .home-page .wordmark { font-size: 21px; gap: 9px; }
+  .home-page .header .brand-mark { width: 27px; }
+  .home-page .nav-github { padding: 7px 14px; }
+}
+@media (max-width: 1000px) {
+  .home-page .header { min-height: 56px; gap: 0 10px; padding-block: 6px; }
+  .menu-toggle:not([hidden]) { display: grid; place-items: center; order: 1; width: 40px; height: 42px; background: transparent; color: inherit; border: 0; }
+  .menu-toggle[aria-expanded=true] { color: #77ed9f; }
+  .menu-toggle:not([hidden])[aria-expanded=false] + .header-resources { display: none; }
+  .home-page .header-resources { order: 2; min-height: 44px; gap: 6px; }
+}
+@media (max-width: 460px) {
+  .home-page .header { width: calc(100% - 24px); gap: 0 4px; }
+  .home-page .nav { gap: 10px; }
+  .home-page .site-language [aria-current], .home-page .site-language span { display: none; }
+}
+@media (max-width: 365px) {
+  .home-page .wordmark { font-size: 15px; gap: 4px; }
+  .home-page .nav { gap: 7px; }
+}
