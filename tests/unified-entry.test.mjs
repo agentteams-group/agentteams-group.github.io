@@ -32,6 +32,7 @@ test('Bash upgrades prior default unified images while retaining the entry choic
   for (const prior of ['v1.4.1', 'v1.4.2', 'v1.4.3']) {
     const result = spawnSync('bash', ['-c', `set -e
       ${fn('prepare_upgrade_dashboard')}
+      ${fn("_ver_lt")}
       ${fn('prepare_unified_entry')}
       AGENTTEAMS_REGISTRY=test; AGENTTEAMS_DASHBOARD=1; AGENTTEAMS_UNIFIED_ENTRY=1
       AGENTTEAMS_DASHBOARD_VERSION=${prior}
@@ -181,6 +182,47 @@ test('PowerShell missing-env recovery preserves Controller entry configuration a
       Recover-ExistingInstall; Load-UpgradeConfig; Initialize-UnifiedEntry
       if($script:config.UNIFIED_ENTRY -ne $case[1]){throw "Wrong recovered entry: $($case[0]) -> $($script:config.UNIFIED_ENTRY)"}
     }
+  `],{encoding:'utf8',input:ps,env:Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AGENTTEAMS_')))});
+  assert.equal(result.status,0,result.stderr);
+});
+
+test('shared versions use the plain gateway tag, retaining pins and custom images', () => {
+  for (const [version, pin, image, expected] of [
+    ['v1.4.7', '', '', 'test/agentteams/agentteams-dashboard:v1.4.7'],
+    ['v1.4.8-preview', '', '', 'test/agentteams/agentteams-dashboard:v1.4.8-preview'],
+    ['v1.4.7', ' AGENTTEAMS_DASHBOARD_VERSION ', '', 'test/agentteams/agentteams-dashboard:v1.4.6-unified'],
+    ['v1.4.7', '', 'custom:image', 'custom:image'],
+  ]) {
+    const result = spawnSync('bash', ['-c', `set -eu
+      ${fn('_ver_lt')}
+      ${fn('prepare_unified_entry')}
+      prepare_unified_entry
+      prepare_unified_entry
+      printf '%s' "$AGENTTEAMS_DASHBOARD_IMAGE"
+    `], {encoding: 'utf8', env: {
+      PATH: process.env.PATH, AGENTTEAMS_REGISTRY:'test', AGENTTEAMS_VERSION:version,
+      AGENTTEAMS_DASHBOARD_VERSION:'v1.4.6', AGENTTEAMS_UNIFIED_ENTRY:'1',
+      _INSTALL_ENV_KEYS:pin, AGENTTEAMS_DASHBOARD_IMAGE:image,
+    }});
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, expected);
+  }
+});
+
+test('PowerShell uses the shared gateway tag and preserves a version pin', () => {
+  const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `
+    $ErrorActionPreference='Stop'; $tokens=$null; $errors=$null
+    $ast=[System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$tokens,[ref]$errors)
+    $fn=$ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Initialize-UnifiedEntry'},$true)
+    Invoke-Expression $fn.Extent.Text
+    $script:AGENTTEAMS_REGISTRY='test'; $script:InstallEnvKeys=@{}; $script:AGENTTEAMS_VERSION='v1.4.7'
+    $script:config=@{DASHBOARD_VERSION='v1.4.6'}
+    Initialize-UnifiedEntry
+    if($script:config.DASHBOARD_IMAGE -ne 'test/agentteams/agentteams-dashboard:v1.4.7'){throw 'Expected shared tag'}
+    $script:InstallEnvKeys.AGENTTEAMS_DASHBOARD_VERSION=$true
+    $script:config=@{DASHBOARD_VERSION='v1.4.6'}
+    Initialize-UnifiedEntry
+    if($script:config.DASHBOARD_IMAGE -ne 'test/agentteams/agentteams-dashboard:v1.4.6-unified'){throw 'Lost version pin'}
   `],{encoding:'utf8',input:ps,env:Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AGENTTEAMS_')))});
   assert.equal(result.status,0,result.stderr);
 });

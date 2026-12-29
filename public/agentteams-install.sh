@@ -83,7 +83,7 @@
 #   AGENTTEAMS_PORT_MANAGER_CONSOLE  Host port for Manager console (default: 18888)
 #   AGENTTEAMS_WORKER_IDLE_TIMEOUT  Worker idle timeout in minutes (default: 720, i.e. 12 hours)
 #   AGENTTEAMS_DASHBOARD              Install agentteams-dashboard management UI (default: 1)
-#   AGENTTEAMS_DASHBOARD_VERSION      Dashboard version (default: v1.4.6, independent of AgentTeams version)
+#   AGENTTEAMS_DASHBOARD_VERSION      Dashboard version (default: v1.4.6, follows Core from v1.4.7 in gateway mode)
 #   AGENTTEAMS_PORT_DASHBOARD         Dashboard host port (default: 13000)
 #   AGENTTEAMS_UNIFIED_ENTRY          Single entry (0/1); Core 1.2.8+ fresh installs default 1, upgrades keep the saved choice
 #   AGENTTEAMS_PORT_HTTPS             Optional HTTPS port for the unified entry, configure the certificate in Dashboard
@@ -4191,13 +4191,28 @@ configure_unified_entry_version() {
 
 # The installer owns these backends; both new installs and upgrades use the same names.
 prepare_unified_entry() {
-    local root_image="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard:${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.6}"
+    local version="${AGENTTEAMS_DASHBOARD_VERSION:-v1.4.6}" core="${AGENTTEAMS_VERSION:-}"
+    local repo="${AGENTTEAMS_REGISTRY}/agentteams/agentteams-dashboard"
+    [ "$core" != latest ] || core="${AGENTTEAMS_KNOWN_STABLE_VERSION:-}"
     case "${AGENTTEAMS_DASHBOARD_IMAGE:-}" in
-        ""|"${root_image}"|"${root_image}-unified")
-            AGENTTEAMS_DASHBOARD_IMAGE="${root_image}"
+        ""|"$repo:$version"|"$repo:$version-unified")
+            local suffix=""
             if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ]; then
-                AGENTTEAMS_DASHBOARD_IMAGE="${root_image}-unified"
-            fi ;;
+                # Preserve explicit pins and historical root builds. Shared releases
+                # publish only the gateway image under the product tag.
+                case " ${_INSTALL_ENV_KEYS:-} " in
+                    *' AGENTTEAMS_DASHBOARD_VERSION '*|*' AGENTTEAMS_DASHBOARD_IMAGE '*) ;;
+                    *)
+                        if [[ "$core" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] &&
+                           ! _ver_lt "$core" v1.4.7 && [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] &&
+                           ! _ver_lt "$version" v1.4.6 && ! _ver_lt "$core" "$version"; then
+                            AGENTTEAMS_DASHBOARD_VERSION="$core"
+                            version="$core"
+                        fi ;;
+                esac
+                if [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] && _ver_lt "$version" v1.4.7; then suffix=-unified; fi
+            fi
+            AGENTTEAMS_DASHBOARD_IMAGE="$repo:$version$suffix" ;;
     esac
     if [ "${AGENTTEAMS_UNIFIED_ENTRY:-0}" = "1" ]; then
         if [ "${AGENTTEAMS_DASHBOARD:-0}" = "1" ]; then
