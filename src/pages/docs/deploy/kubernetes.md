@@ -23,9 +23,9 @@ gateway:
 ## 安装并验证
 
 ```bash
-helm repo add higress.io https://higress.io/helm-charts
-helm repo update
-helm install agentteams higress.io/agentteams -n agentteams-system \
+helm repo add agentteams https://agentteams.cloud/helm-charts
+helm repo update agentteams
+helm install agentteams agentteams/agentteams -n agentteams-system \
   --create-namespace -f agentteams-values.yaml --wait --timeout 15m
 kubectl get pods,pvc -n agentteams-system
 kubectl port-forward -n agentteams-system svc/higress-gateway 18080:80

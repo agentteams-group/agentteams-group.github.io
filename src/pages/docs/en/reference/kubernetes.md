@@ -10,7 +10,8 @@ The Helm chart defines deployment defaults. Kubernetes custom resources describe
 ```bash
 kubectl api-resources --api-group=agentteams.io
 kubectl explain worker.spec --api-version=agentteams.io/v1beta1
-helm show values higress.io/agentteams
+helm repo add agentteams https://agentteams.cloud/helm-charts
+helm show values agentteams/agentteams
 ```
 
 Check the installed fields before writing YAML. See [resource definitions](https://github.com/agentscope-ai/AgentTeams/blob/main/docs/usage/resource-management.md).

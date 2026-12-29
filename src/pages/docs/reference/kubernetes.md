@@ -10,7 +10,8 @@ Helm Chart 定义部署级默认值，Kubernetes 自定义资源描述单个 Man
 ```bash
 kubectl api-resources --api-group=agentteams.io
 kubectl explain worker.spec --api-version=agentteams.io/v1beta1
-helm show values higress.io/agentteams
+helm repo add agentteams https://agentteams.cloud/helm-charts
+helm show values agentteams/agentteams
 ```
 
 核对当前集群提供的字段，再参考[资源定义](https://github.com/agentscope-ai/AgentTeams/blob/main/docs/zh-cn/usage/resource-management.md)准备 YAML。
