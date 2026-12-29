@@ -1,0 +1,87 @@
+{
+  "version": "1.0.0",
+  "form": {
+    "title": "部署 HappyShrimp 音乐小队",
+    "description": "音乐总监、词曲策划和制作人协作，支持原创配乐、歌曲及局部改歌。部署后需为制作人配置百炼北京业务空间和已开通 HappyShrimp 2.0 的 API Key。",
+    "submitLabel": "一键部署",
+    "fields": [
+      {
+        "key": "name",
+        "label": "小队标识"
+      },
+      {
+        "key": "model",
+        "label": "统一对话模型（选填）"
+      }
+    ]
+  },
+  "team": {
+    "name": "music-team"
+  },
+  "agents": [
+    {
+      "role": "leader",
+      "runtime": "codex",
+      "title": "音乐总监"
+    },
+    {
+      "role": "writer",
+      "runtime": "codex",
+      "title": "词曲策划"
+    },
+    {
+      "role": "producer",
+      "runtime": "codex",
+      "title": "音乐制作人"
+    }
+  ],
+  "mcps": [],
+  "skills": [
+    {
+      "role": "leader",
+      "name": "happyshrimp-music-leader",
+      "path": "v1/happyshrimp-music-leader/SKILL.md"
+    },
+    {
+      "role": "writer",
+      "name": "happyshrimp-music-writer",
+      "path": "v1/happyshrimp-music-writer/SKILL.md"
+    },
+    {
+      "role": "producer",
+      "name": "happyshrimp-music-producer",
+      "path": "v1/happyshrimp-music-producer/SKILL.md",
+      "files": [
+        "v1/happyshrimp-music-producer/scripts/music.py"
+      ]
+    }
+  ],
+  "managerDeployment": {
+    "instructions": [
+      "你先按已认证发送者核对管理员身份，检查团队、成员与共享技能。默认成员名为小队标识加连字符和 role。仅补缺失项，保留现有权限、技能和模型绑定。发现重名或版本冲突时停止并报告。",
+      "你按 role 安装 rolePackages 中的完整 ZIP。只从清单所在的官网目录下载，拒绝重定向，逐个校验 SHA256 后用 agt skill publish -f 发布并绑定。制作人必须包含 scripts/music.py。核对每位成员 Running、skills、skillWarnings、对话模型连接以及团队管理员和房间。",
+      "你只为 producer 核对 Python 3、HAPPYSHRIMP_BASE_URL 和 HAPPYSHRIMP_API_KEY 是否就绪。北京业务空间地址格式为 https://<workspace-id>.cn-beijing.maas.aliyuncs.com/api/v1。缺少配置时在管理员私聊中逐项执行 agt gateway secure-input agent-env <实际制作人成员名> --field <变量名> --recipient <已认证发送者完整 Matrix ID>，每次仅返回生成的安全卡片标记，收到保存回执再继续。取消或不支持安全输入时报告待配置。禁止在聊天中索取、显示、复制密钥。",
+      "你分别报告团队部署、完整技能绑定和百炼配置状态。部署时不生成音频，不更改计费设置，不将凭据保存回执当作模型验证。"
+    ],
+    "rolePackages": [
+      {
+        "role": "leader",
+        "name": "happyshrimp-music-leader",
+        "url": "https://agentteams.cloud/skills/happyshrimp-music-squad/v1/happyshrimp-music-leader.zip",
+        "sha256": "1935b6fc52d333ac6f92fc5ea6f533481378b21c40013d9215c68e49ac7f8efb"
+      },
+      {
+        "role": "writer",
+        "name": "happyshrimp-music-writer",
+        "url": "https://agentteams.cloud/skills/happyshrimp-music-squad/v1/happyshrimp-music-writer.zip",
+        "sha256": "087acbc1642a0d6c6805fed6cd774945ec97dc237f9c89153d1a9f25fa5b525b"
+      },
+      {
+        "role": "producer",
+        "name": "happyshrimp-music-producer",
+        "url": "https://agentteams.cloud/skills/happyshrimp-music-squad/v1/happyshrimp-music-producer.zip",
+        "sha256": "1407caffdc9ea64b37ec230fd76cbbf9e1067f925f7441f0b349741061cdc4c8"
+      }
+    ]
+  }
+}

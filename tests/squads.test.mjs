@@ -12,6 +12,7 @@ test('the squad catalog links unique local templates and matching skills', () =>
   for (const id of squads) {
     assert.match(id, /^[a-z][a-z0-9-]{0,47}$/);
     const manifest = read(id + '/manifest.json');
+    assert.match(manifest.team.name, /^[a-z](?:[a-z0-9-]{0,8}[a-z0-9])?$/);
     assert.ok(manifest.form.title);
     assert.deepEqual(manifest.agents.map(a => a.role).sort(), manifest.skills.map(s => s.role).sort());
     for (const skill of manifest.skills) assert.ok(existsSync(new URL(id + '/' + skill.path, base)));
@@ -108,4 +109,22 @@ test('PPT squad stays off the catalog and ships the complete three-role kit', ()
     assert.ok(read(path).includes('name: ' + name + '\n'));
     assert.ok(read('v1/' + name + '/SOUL.md').length);
   }
+});
+
+test('music template ships an executable producer and independent role packages', () => {
+  const id = 'happyshrimp-music-squad';
+  const base = new URL('../public/examples/' + id + '/', import.meta.url);
+  const read = file => readFileSync(new URL(file, base));
+  assert.ok(JSON.parse(read('../squads.json')).squads.includes(id));
+  const { agents, skills, managerDeployment } = JSON.parse(read('manifest.json'));
+  assert.deepEqual(agents.map(a => a.role), ['leader', 'writer', 'producer']);
+  for (const { role, name, path } of skills) {
+    const pkg = managerDeployment.rolePackages.find(p => p.role === role);
+    assert.equal(pkg.name, name);
+    assert.equal(pkg.url, 'https://agentteams.cloud/skills/' + id + '/v1/' + name + '.zip');
+    assert.equal(createHash('sha256').update(read('v1/' + name + '.zip')).digest('hex'), pkg.sha256);
+    assert.ok(read(path).toString().startsWith('---\nname: ' + name + '\n'));
+  }
+  assert.match(read(skills[0].path).toString(), /"workbenches":\["music"\]/);
+  assert.match(read(skills[2].files[0]).toString(), /MODEL = "happyshrimp-2.0"/);
 });
