@@ -40,7 +40,7 @@ const paths=[
   <ellipse cx="450" cy="240" rx="443" ry="238" fill={paint('haze')}/>
   <path d="M272 350 C140 350 146 129 300 147 C314 14 490 -9 540 83 C573 48 665 87 672 158 C763 172 747 350 633 350Z" fill="#031413" fill-opacity=".57" stroke="#39bb83" stroke-opacity=".7" stroke-width="1.6"/>
   <ellipse cx="450" cy="283" rx="244" ry="23" fill="#54eda0" fill-opacity=".055" stroke="#51d897" stroke-opacity=".18"/>
-  <text x="450" y="109" class="heading">{t('云端 Agent 团队','Cloud agent teams')}</text>
+  {!film && <text x="450" y="109" class="heading">{t('云端 Agent 团队','Cloud agent teams')}</text>}
   {teams.map((_,i)=><path d={'M'+(260+i*170)+' 351 h40 l'+((i-1)*42+16)+' 119 h-72Z'} fill={paint('beam')}/>)}
   <g fill="none" stroke-linecap="round">
     {paths.map((d,i)=>
@@ -68,7 +68,7 @@ const paths=[
           </g>
         )}
         <text y="94">{name}</text>
-        {i<2 && <text x="85" y="-27" class="small">A2A</text>}
+        {!film && i<2 && <text x="85" y="-27" class="small">A2A</text>}
       </g>
       <g transform={'translate('+(238+i*212)+' 499)'}>
         <ellipse ry="18" rx="72" fill="#0a2822" fill-opacity=".55" stroke="#378861"/>
@@ -110,6 +110,7 @@ const paths=[
   .in-film{position:absolute;inset:0;height:100%;opacity:0;pointer-events:none;background:none}
   text{fill:#e2ede9;font:400 23px system-ui;text-anchor:middle}
   .heading{font-size:26px}
+  @media(min-width:1001px){.in-film text{font-size:21px}.in-film .heading{font-size:24px}.in-film .small{font-size:16px}}
   @media(max-width:600px){text{font-size:25px}.heading{font-size:27px}}
   .small{fill:#88d8b0;font-size:18px}
   .flow{stroke:#daffed;stroke-width:4;stroke-dasharray:.2 99.8;stroke-dashoffset:calc(var(--travel) * var(--direction) + var(--phase))}

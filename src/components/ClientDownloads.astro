@@ -1,6 +1,7 @@
 ---
+import qrcode from 'qrcode-generator';
 import { existsSync, readFileSync } from 'node:fs';
-import { isEnglish } from '../lib/site';
+import { isEnglish, site } from '../lib/site';
 
 interface Props { hero?: boolean }
 const { hero = false } = Astro.props;
@@ -13,12 +14,19 @@ const installGuides: Record<string, { href: string; label: string }> = {
   Android: { href: docs + 'deploy/clients/#android', label: english ? 'Install permission' : 'APK 安装权限设置' },
   macOS: { href: docs + 'deploy/clients/#macos', label: english ? 'Privacy & Security' : '隐私与安全性设置' },
 };
+function apkCode(url: URL) {
+  const code = qrcode(0, 'M');
+  code.addData(url.href);
+  code.make();
+  return code.createDataURL(3, 12);
+}
 const platforms = [
   { name: 'Web', minimum: '', format: '', icon: 'M3 4h18v16H3zM3 9h18M6 6.5h1m2 0h1' },
   { name: 'iOS', minimum: '17+', format: 'ipa', icon: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2' },
   { name: 'Android', minimum: '8.0+', format: 'apk', icon: 'M2 17a10 10 0 0 1 20 0H2ZM7 8 4.5 4m12.5 4 2.5-4M8 12v1m8-1v1' },
   { name: 'macOS', minimum: '14+', format: 'dmg', icon: 'M4 5h16v12H4zM2 19h20' },
-].map(platform => {
+  { name: 'Watch', minimum: '', format: '', icon: 'M8 5l1-3h6l1 3M8 19l1 3h6l1-3M9 5h6a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4ZM12 8v4l3 2M21 10v3' },
+].filter(platform => hero || platform.name !== 'Watch').map(platform => {
   const { name, format } = platform;
   const versions = releases[name] ?? [];
   const packages = versions.map(version => ({
@@ -36,19 +44,40 @@ const compatibility = english
 ---
 {hero ? (
   <div class="client-links" id="downloads" role="group" aria-label={english ? 'Get AgentTeams' : '客户端入口'}>
-    {platforms.map(({ name, icon, format, packages, guide, detail, install }) => {
-      const href = format ? packages[0]?.url : guide;
-      const Tag = href ? 'a' : 'span';
-      return <div class="platform">
-        <Tag href={href} download={packages.length > 0} class="platform-action">
-          <svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d={icon}/></svg>
-          <strong>{name}</strong>
-          <small>{detail}</small>
-        </Tag>
-        {install && <a class="install-guide" href={install.href}>{install.label} →</a>}
-      </div>;
-    })}
-    <p class="client-compatibility">{compatibility}<br /><a class="install-guide" href={docs + 'deploy/clients/#watches'}>{english ? 'Watch previews' : '手表预览版'} · watchOS / Wear OS 0.0.1 →</a></p>
+    {platforms.map(({ name, icon, minimum, packages, guide, detail, install }) => (
+      <details class="platform" name="client-options">
+        <summary>
+          <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d={icon}/></svg>
+          <span>{name}</span>
+          <small>{name==='Web' ? site.dashboardInstallVersion : name==='Watch' ? 'v0.0.1' : packages[0]?.version ?? releases[name]?.[0]}</small>
+        </summary>
+        <div class="platform-info">
+          {name === 'Watch' ? (
+            <>
+              <span>watchOS 11+ · Wear OS 3+</span>
+              <a href={docs+'deploy/clients/#watches'}>{english?'Watch preview installation':'手表预览版安装指南'} →</a>
+            </>
+          ) : name === 'Web' ? (
+            <>
+              <span>{english?'Open your Dashboard in a browser.':'通过浏览器访问工作台，无需安装客户端。'}</span>
+              <a href={guide}>{english?'Web access guide':'Web 访问指南'} →</a>
+            </>
+          ) : (
+            <>
+              <span>{name} {minimum}{name === 'macOS' && ' · Apple silicon'}</span>
+              {name === 'Android' && packages[0] && (
+                <div class="apk-code">
+                  <img src={apkCode(packages[0].url)} alt={english?'Android APK download QR code':'安卓安装包下载二维码'} />
+                  <span>{english?'Scan to download APK':'扫码下载 APK'}</span>
+                </div>
+              )}
+              {packages.length ? <a download href={packages[0].url}>{detail}</a> : <a href={guide}>{detail} →</a>}
+              {install && <a href={install.href}>{install.label} →</a>}
+            </>
+          )}
+        </div>
+      </details>
+    ))}
   </div>
 ) : (
   <div class="client-list">
@@ -68,26 +97,55 @@ const compatibility = english
     ))}
   </div>
 )}
-<style>
-  .client-links { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 32px; border-block: 1px solid #ffffff30; }
-  .client-compatibility { grid-column: 1 / -1; padding-bottom: 14px; font-size: 12px; line-height: 1.5; text-wrap: balance; color: #d7eae2; }
-  .platform { padding: 18px 0; font-size: 15px; }
-  .platform-action { display: grid; gap: 6px; }
-  .install-guide { display: inline-block; padding-top: 6px; color: #71e4ae; font-size: 11px; }
-  .platform svg { color: #71e4ae; margin-bottom: 4px; }
-  .platform small { font-size: 11px; line-height: 1.4; color: #c1d2d4; margin: 0; }
-  .platform strong { font-weight: 600; }
-  .platform a:hover, .platform a:hover small { color: #71e4ae; text-decoration: underline; text-underline-offset: 4px; }
-  span.platform-action svg { color: #afc6c6; }
-  @media (max-width: 580px), (min-width: 1001px) and (max-width: 1220px) {
-    .client-links { grid-template-columns: 1fr 1fr; margin-top: 22px; }
-    .platform { padding: 12px 0; }
-    .platform-action { grid-template-columns: auto 1fr; align-items: center; gap: 3px 10px; }
-    .install-guide { margin-left: 33px; }
-    .platform:nth-child(n+3) { border-top: 1px solid #ffffff20; }
-    .platform svg { grid-row: span 2; margin: 0; }
+<script>
+  for (const group of document.querySelectorAll<HTMLElement>('.client-links')) {
+    const items = group.querySelectorAll<HTMLDetailsElement>('details');
+    const close = () => items.forEach(item => item.open = false);
+    for (const item of items) {
+      item.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'mouse') item.open = true;
+      });
+      item.addEventListener('pointerleave', event => {
+        if (event.pointerType === 'mouse' && !item.querySelector('a:focus-visible')) item.open = false;
+      });
+      item.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          item.open = false;
+          item.querySelector('summary')?.focus();
+        }
+      });
+    }
+    group.addEventListener('focusout', event => {
+      if (!group.contains(event.relatedTarget as Node)) close();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!group.contains(event.target as Node)) close();
+    });
   }
-
+</script>
+<style>
+  .client-links {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:32px;border-top:1px solid #ffffff27}
+  .platform {position:relative}
+  .platform summary {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 10px;cursor:pointer;list-style:none;padding:20px 0;font-size:14px}
+  .platform summary::-webkit-details-marker {display:none}
+  .platform svg {grid-row:span 2;color:#a1c6bf}
+  .platform small {margin:0;color:#aac0c2;font-size:12px}
+  .platform[open] summary,.platform[open] svg {color:#79e7af}
+  .platform-info {position:absolute;left:0;bottom:100%;z-index:4;display:grid;gap:10px;width:max-content;max-width:min(300px,80vw);padding:16px;background:#10242b;border:1px solid #ffffff29;border-radius:12px;box-shadow:0 10px 28px #0004;color:#bcd0d2;font-size:13px;line-height:1.55}
+  .apk-code {display:grid;justify-items:center;gap:6px}
+  .apk-code img {display:block;border-radius:6px;image-rendering:pixelated}
+  .platform:nth-child(3) .platform-info {left:50%;transform:translateX(-50%)}
+  .platform:nth-child(n+4) .platform-info {left:auto;right:0}
+  .platform-info a {color:#84edbd}
+  .platform-info a:hover {text-decoration:underline}
+  @media(max-width:570px), (min-width:1001px) and (max-width:1260px){
+    .platform summary {grid-template-columns:1fr;justify-items:center;gap:6px;font-size:13px}
+    .platform svg {grid-row:auto}
+    .platform-info {max-width:65vw}
+    .platform:nth-child(2) .platform-info {left:-50%}
+    .platform:nth-child(4) .platform-info {right:-50%}
+  }
+  @media(max-width:370px){.platform summary{font-size:12px}.platform small{font-size:11px}}
   .client-list { border-block: 1px solid var(--line); font-size: 15px; margin: 18px 0; }
   .client-list p { padding: 12px 14px; background: var(--accent-soft); color: var(--ink); line-height: 1.65; }
   .client-list div, .client-list span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px 18px; }
