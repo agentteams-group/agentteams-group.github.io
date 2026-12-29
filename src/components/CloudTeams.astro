@@ -1,0 +1,124 @@
+---
+interface Props { english: boolean; film?: boolean }
+const {english, film=false}=Astro.props;
+const t=(zh:string,en:string)=>english?en:zh;
+const teams=[
+  [t('编码团队','Coding'),t('提出目标','Set goals')],
+  [t('PPT 团队','Slides'),t('确认授权','Authorize')],
+  [t('视频制作团队','Video'),t('验收成果','Approve')],
+];
+const id=film?'film-cloud':'page-cloud';
+const paint=(name:string)=>'url(#'+id+name+')';
+const paths=[
+  'M238 460 C238 425 280 390 280 350',
+  'M450 350 V460',
+  'M620 350 C620 390 662 425 662 460',
+  'M338 228 Q365 212 392 228',
+  'M508 228 Q535 212 562 228',
+  'M338 247 Q365 266 392 247',
+  'M508 247 Q535 266 562 247',
+  'M106 258 C161 258 172 228 222 228',
+  'M678 228 C728 228 739 258 794 258',
+  'M280 178 C304 106 596 106 620 178',
+];
+---
+<svg class:list={['cloud-map',{'in-film':film}]} data-cloud-map={film?'film':'section'} viewBox="0 0 900 600" role="img" aria-label={t('人提出目标、确认内容并验收成果。云端编码、PPT、视频制作团队通过 A2A 协同，按授权连接业务系统和个人电脑。','People direct and review the work. Coding, slides and video teams collaborate in the cloud and access business systems and personal computers with permission.')}>
+  <defs>
+    <linearGradient id={id+'glass'} x2="0" y2="1">
+      <stop stop-color="#19483b" stop-opacity=".64"/><stop offset="1" stop-color="#071a1a" stop-opacity=".88"/>
+    </linearGradient>
+    <linearGradient id={id+'beam'} x2="0" y2="1">
+      <stop stop-color="#50efa1" stop-opacity=".02"/><stop offset=".5" stop-color="#50efa1" stop-opacity=".12"/><stop offset="1" stop-color="#50efa1" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id={id+'haze'}>
+      <stop stop-color="#0c9f65" stop-opacity=".17"/><stop offset="1" stop-color="#00986a" stop-opacity="0"/>
+    </radialGradient>
+    <filter id={id+'glow'} x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <ellipse cx="450" cy="240" rx="443" ry="238" fill={paint('haze')}/>
+  <path d="M272 350 C140 350 146 129 300 147 C314 14 490 -9 540 83 C573 48 665 87 672 158 C763 172 747 350 633 350Z" fill="#031413" fill-opacity=".57" stroke="#39bb83" stroke-opacity=".7" stroke-width="1.6"/>
+  <ellipse cx="450" cy="283" rx="244" ry="23" fill="#54eda0" fill-opacity=".055" stroke="#51d897" stroke-opacity=".18"/>
+  <text x="450" y="109" class="heading">{t('云端 Agent 团队','Cloud agent teams')}</text>
+  {teams.map((_,i)=><path d={'M'+(260+i*170)+' 351 h40 l'+((i-1)*42+16)+' 119 h-72Z'} fill={paint('beam')}/>)}
+  <g fill="none" stroke-linecap="round">
+    {paths.map((d,i)=>
+      <g style={'--phase:'+(-i*19)+';--direction:'+(i===5||i===6?-1:1)}>
+        <path d={d} stroke="#43c98c" stroke-width="1.5" stroke-opacity=".56" stroke-dasharray={i===5||i===6||i===9?'2 6':undefined}/>
+        <path d={d} pathLength="100" class="flow trail" filter={paint('glow')}/>
+        <path d={d} pathLength="100" class="flow"/>
+      </g>
+    )}
+  </g>
+  {teams.map(([name,action],i)=>
+    <g>
+      <g transform={'translate('+(280+i*170)+' 234)'}>
+        <circle r="58" fill={paint('glass')} stroke="#32ab76" stroke-width="1.4"/>
+        <circle r="45" fill="none" stroke="#3bce8e" stroke-opacity=".45" stroke-dasharray="1.5 5" class="orbit"/>
+        <path d="M0 -22V-13" stroke="#69eba3" stroke-width="2"/>
+        <circle cy="-23" r="3" fill="#65ffad"/>
+        <rect x="-17" y="-15" width="34" height="25" rx="9" fill="#e2f8ef"/>
+        <rect x="-12" y="-10" width="24" height="13" rx="6" fill="#0a2720"/>
+        {[-4,4].map(x=><circle cx={x} cy="-4" r="2.4" fill="#49f491"/>)}
+        {[-1,0,1].map(k=>
+          <g transform={'translate('+k*32+' '+(k?24:37)+')'}>
+            <circle r="11" fill="#061e1b" stroke="#61ce9e"/>
+            <path d="M-3 0h.2M3 0h.2" stroke="#88fac5" stroke-width="3" stroke-linecap="round"/>
+          </g>
+        )}
+        <text y="94">{name}</text>
+        {i<2 && <text x="85" y="-27" class="small">A2A</text>}
+      </g>
+      <g transform={'translate('+(238+i*212)+' 499)'}>
+        <ellipse ry="18" rx="72" fill="#0a2822" fill-opacity=".55" stroke="#378861"/>
+        <ellipse ry="12" rx="52" fill="none" stroke="#38c987" stroke-opacity=".42" stroke-dasharray="2 5"/>
+        {[-2,2,-1,1,0].map(k=>
+          <g transform={'translate('+k*21+' 0) scale('+(k===0?1:Math.abs(k)===1 ? .84 : .65)+')'} fill={k?paint('glass'):'#e5f4ef'} stroke={k?'#338164':'#f0fff8'} stroke-width=".7">
+            <circle cy="-38" r="11"/>
+            <path d="M-17 0Q-17 -23 0 -23T17 0Z"/>
+          </g>
+        )}
+        <text y="60">{action}</text>
+      </g>
+    </g>
+  )}
+  {[t('业务系统','Backend'),t('个人电脑','Local PC')].map((label,i)=>
+    <g transform={'translate('+(i?834:66)+' 270)'}>
+      <ellipse cy="21" rx="58" ry="15" fill="#0d2720" stroke="#388564"/>
+      <g fill="#0d2023" stroke="#bdcfd1" stroke-width="1.5" stroke-linejoin="round">
+        {i===0 ? <g>
+          <rect x="-39" y="-56" width="37" height="69" rx="5"/>
+          {[-41,-26,-11,4].map(y=><path d={'M-30 '+y+'h3m5 0h12'} stroke="#54de97" stroke-width="2"/>)}
+          <path d="M-1 -19v32a20 7 0 0 0 40 0v-32" stroke="#49c789"/>
+          <ellipse cx="19" cy="-19" rx="20" ry="7" stroke="#69e9b1" fill="#184036"/>
+          <path d="M-1 -8a20 7 0 0 0 40 0M-1 3a20 7 0 0 0 40 0" fill="none" stroke="#49c789"/>
+        </g> : <g>
+          <rect x="-12" y="-52" width="55" height="38" rx="4" stroke="#7c989d"/>
+          <path d="M-5 -30q12 -13 24 -6t17 -5" stroke="#44da8a" fill="none"/>
+          <rect x="-40" y="-26" width="57" height="37" rx="4"/>
+          <path d="M-47 11h71l-5 6h-61Z"/>
+          <path d="M-32 -17h39m-39 8h29M-32 0h17" stroke="#5ee59d" stroke-width="3"/>
+        </g>}
+      </g>
+      <text y="66">{label}</text>
+    </g>
+  )}
+</svg>
+<style>
+  .cloud-map{display:block;width:100%;background:radial-gradient(ellipse at 50% 50%,#09231f,#080f13 85%);border-radius:18px;--travel:0}
+  .in-film{position:absolute;inset:0;height:100%;opacity:0;pointer-events:none;background:none}
+  text{fill:#e2ede9;font:400 23px system-ui;text-anchor:middle}
+  .heading{font-size:26px}
+  @media(max-width:600px){text{font-size:25px}.heading{font-size:27px}}
+  .small{fill:#88d8b0;font-size:18px}
+  .flow{stroke:#daffed;stroke-width:4;stroke-dasharray:.2 99.8;stroke-dashoffset:calc(var(--travel) * var(--direction) + var(--phase))}
+  .trail{stroke:#65ffac;stroke-width:7;stroke-dasharray:10 90;opacity:.8}
+  .orbit{stroke-dashoffset:calc(var(--travel) * .25)}
+  @media(prefers-reduced-motion:no-preference){
+    .cloud-map:not(.in-film) .flow{animation:send 2.6s linear infinite}
+    .cloud-map:not(.in-film) .orbit{animation:spin 8s linear infinite}
+  }
+  @keyframes send{to{stroke-dashoffset:calc(var(--phase) - 100 * var(--direction))}}
+  @keyframes spin{to{stroke-dashoffset:-65}}
+</style>

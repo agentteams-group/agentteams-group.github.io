@@ -54,7 +54,10 @@ const alternate = Astro.props.alternate ?? (noindex ? undefined :
         <img class="brand-mark" src="/logo.svg" width="111" height="96" alt="" />
         AgentTeams
       </a>
-      <div class="header-resources">
+      {isHome && <button class="menu-toggle" type="button" aria-controls="resources" aria-expanded="false" aria-label={english ? 'More links' : '更多链接'} hidden>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6h16M2 14h16"/></svg>
+      </button>}
+      <div class="header-resources" id="resources">
         {english ? <a class="nav-commercial" href={site.agentCore}>AgentCore ↗</a> : <AgentCoreEntry />}
         <a class="nav-handbook" href={site.agentHandbook}>Agent Handbook <span aria-hidden="true">↗</span></a>
       </div>
@@ -71,6 +74,21 @@ const alternate = Astro.props.alternate ?? (noindex ? undefined :
         </div>}
       </nav>
     </header></div>
+    <script>
+      const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
+      if (toggle) {
+        toggle.hidden = false;
+        toggle.addEventListener('click', () => {
+          toggle.ariaExpanded = String(toggle.ariaExpanded !== 'true');
+        });
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && toggle.ariaExpanded === 'true') {
+            toggle.ariaExpanded = 'false';
+            toggle.focus();
+          }
+        });
+      }
+    </script>
     <main id="main"><slot /></main>
     <footer class="footer wrap">
       <div><a class="footer-brand" href={home} aria-label={english ? 'AgentTeams home' : 'AgentTeams 首页'}><img class="brand-mark" src="/logo.svg" width="111" height="96" alt="" />AgentTeams</a><p>{english ? 'See how your agents work together.' : '让每个 Agent 各展所长，让协作始终可见。'}</p></div>
