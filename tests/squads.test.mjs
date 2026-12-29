@@ -125,6 +125,7 @@ test('music template ships an executable producer and independent role packages'
     assert.equal(createHash('sha256').update(read('v1/' + name + '.zip')).digest('hex'), pkg.sha256);
     assert.ok(read(path).toString().startsWith('---\nname: ' + name + '\n'));
   }
-  assert.match(read(skills[0].path).toString(), /"workbenches":\["music"\]/);
+  assert.doesNotMatch(read(skills[0].path).toString(), /workbenches/);
+  assert.match(read(skills[0].path).toString(), /音乐制作节点标题/);
   assert.match(read(skills[2].files[0]).toString(), /MODEL = "happyshrimp-2.0"/);
 });
