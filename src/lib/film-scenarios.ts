@@ -1,14 +1,17 @@
+export const scenarioDuration = 6.6;
+export const scenarioIndex = (time:number) => Math.min(3, Math.floor(time/scenarioDuration));
+
 // Local time is in seconds. All motion follows the player, including seek and pause.
 export function drawScenarios(c:CanvasRenderingContext2D, time:number, en:boolean, logo:HTMLImageElement){
   const tr=(zh:string,english:string)=>en?english:zh;
   const clamp=(n:number)=>Math.max(0,Math.min(1,n));
-  const scene=Math.min(3,Math.floor(time/6.6));
-  const s=time-scene*6.6;
-  const alpha=clamp(s/.34)*clamp(((scene===3?4.7:6.6)-s)/.34);
+  const scene=scenarioIndex(time);
+  const s=time-scene*scenarioDuration;
+  const alpha=clamp(s/.34)*clamp(((scene===3?4.7:scenarioDuration)-s)/.34);
   if(!alpha)return;
   const mint='#87efbb',white='#f2fff9',ink='#103b37',soft='#b4cdc7';
   function text(x:number,y:number,value:string,size=23,color=white,width=680){
-    c.textAlign='center';c.font='400 '+size+'px system-ui';c.fillStyle=color;c.fillText(value,x,y,width);
+    c.textAlign='center';c.font='400 '+(c.canvas.clientWidth<450?size:size*.90)+'px system-ui';c.fillStyle=color;c.fillText(value,x,y,width);
   }
   function rect(x:number,y:number,w:number,h:number,r:number,color:string|CanvasGradient){
     c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
@@ -39,7 +42,6 @@ export function drawScenarios(c:CanvasRenderingContext2D, time:number, en:boolea
     ['架构设计','功能开发','自动测试','PR 验收'],['大纲策划','撰写讲稿','版式设计','逐页审校'],
     ['脚本创作','分镜设计','剪辑配音','导出成片']];
   if(scene===3){
-    text(380,75,tr('任意场景，自由组合','Mix and match teams for any goal'),34);
     const mix=clamp((s-.6)/1.25);const u=mix*mix*(3-2*mix);
     const names=en?['Developer','Writer','Editor','Tester','Designer','Reviewer']:['开发','撰稿','剪辑','测试','设计','审校'];
     names.forEach((name,i)=>{
@@ -51,11 +53,9 @@ export function drawScenarios(c:CanvasRenderingContext2D, time:number, en:boolea
     });
     c.globalAlpha=alpha*u;
     text(380,145,tr('例如 · 产品教程团队','Example · Product tutorials'),25,mint);
-    text(380,498,tr('按目标选择角色，随时调整分工。','Pick roles and change assignments as you go.'),24);
     c.restore();return;
   }
-  const heading=en?['Coding team · Voice input','PPT team · Launch deck','Video team · Product demo']:['编码团队 · 开发语音输入','PPT 团队 · 制作发布演示','视频制作团队 · 剪辑功能短片'];
-  text(380,45,heading[scene],31);
+  c.translate(0,-36);
   const step=Math.min(3,Math.floor(s/1.55));
   roles[scene].forEach((role,i)=>{
     const x=110+i*180;
@@ -86,7 +86,7 @@ export function drawScenarios(c:CanvasRenderingContext2D, time:number, en:boolea
     }else if(step===1){
       const code=['const audio = await record()','const draft = await transcribe(audio)','editor.setText(draft)'];
       code.forEach((line,i)=>{
-        c.font='20px monospace';c.textAlign='left';c.fillStyle=i===1?mint:white;
+        c.font='18px monospace';c.textAlign='left';c.fillStyle=i===1?mint:white;
         c.fillText(line.slice(0,Math.ceil(line.length*clamp((s-1.55-i*.36)/.42))),-235,-40+45*i,480);
       });
       wave(-170,97,340,41,mint);

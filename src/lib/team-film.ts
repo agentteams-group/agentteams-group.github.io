@@ -1,4 +1,4 @@
-import { drawScenarios } from './film-scenarios';
+import { drawScenarios, scenarioIndex } from './film-scenarios';
 import { featuredRuntimes } from './featured-runtimes';
 
 // A single travelling bundle follows the two bends of the AgentTeams mark.
@@ -10,7 +10,12 @@ export function startFilm(root: HTMLElement) {
   const range = root.querySelector('input')!;
   const play = root.querySelector<HTMLButtonElement>('[data-play]')!;
   const captions = root.querySelectorAll<HTMLElement>('figcaption span');
-  const buttons = root.querySelectorAll<HTMLButtonElement>('[data-chapter]');
+  const lines: string[][] = Array.from(captions, el=>JSON.parse(el.dataset.lines!));
+  const picker = root.querySelector<HTMLDetailsElement>('[data-picker]')!;
+  const summary = picker.querySelector('summary')!;
+  const title = picker.querySelector('[data-title]')!;
+  const choices = picker.querySelectorAll<HTMLButtonElement>('[data-chapter]');
+  let currentChapter = 0;
   const starts = [0,5.2,11,17,41.4,46.5,52.3];
   const map = root.querySelector<SVGElement>('[data-cloud-map="film"]')!;
   const duration = Number(range.max);
@@ -125,7 +130,7 @@ export function startFilm(root: HTMLElement) {
     }
     ctx.globalCompositeOperation='source-over';
     const labelAt=(x:number,y:number,text:string,color='#e2fff6',size=25,align:CanvasTextAlign='center')=>{
-      ctx.font=(size>=30?'500 ':'400 ')+(canvas.clientWidth<500?size*1.13:size)+'px system-ui';
+      ctx.font=(size>=30?'500 ':'400 ')+(canvas.clientWidth<450?size*1.1:size*.9)+'px system-ui';
       ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(text,x,y);
     };
     const vision=1-smooth(-.35,.75,t)+loop;
@@ -136,8 +141,6 @@ export function startFilm(root: HTMLElement) {
     if(vision>0){
       ctx.globalAlpha=vision;
       labelAt(380,276,'AgentTeams','#83e9ae',28);
-      labelAt(380,355,english?'One person. Many AI teams.':'一个人，也能带领多支 AI 团队。','#f2fff9',english?38:39);
-      labelAt(380,414,english?'More time to think and create.':'把更多时间留给思考和创造。','#b1d5c7',25);
     }
     const icon=(img:HTMLImageElement,x:number,y:number,w:number)=>{
       if(!img.naturalWidth)return;
@@ -147,7 +150,6 @@ export function startFilm(root: HTMLElement) {
     const teamAlpha=smooth(.75,1.65,t)-smooth(6.2,7,t);
     if(teamAlpha>0){
       ctx.globalAlpha=teamAlpha;
-      labelAt(380,40,english?'Build your launch teams':'为新功能发布，组建团队','#effff6',29);
       const names=english?['Models','Skills','Tools','Roles','Templates','Agent cards']:['模型','技能','工具','角色配置','团队模板','智能体名片'];
       const roles=['LLM','Skill','MCP','AgentSpec','Template','A2A'];
       const glyphs=[
@@ -220,26 +222,22 @@ export function startFilm(root: HTMLElement) {
     }
     if(roster>0){
       ctx.globalAlpha=roster;
-      labelAt(380,70,english?'One team, different runtimes':'不同运行时，同一支团队','#ecfff4',32);
       featuredRuntimes.forEach((name,i)=>{
-        const x=380+(i%3-1)*244;
-        const appear=smooth(6.65,7.55,seconds-i*.17);
-        const y=188+Math.floor(i/3)*198+30*(1-appear)+4*sin(seconds*2+i);
+        const x=380+(i%3-1)*223;
+        const appear=smooth(6.7,7.6,seconds-i*.17);
+        const y=164+Math.floor(i/3)*165+18*(1-appear);
         ctx.globalAlpha=roster*appear;
-        light(x,y,106,i%3);
-        ctx.strokeStyle='#68eda552';ctx.lineWidth=1.5;
-        const angle=seconds*.85+i;
-        ctx.beginPath();ctx.arc(x,y,65,angle,angle+5.3);ctx.stroke();
-        const px=x+65*cos(angle),py=y+65*sin(angle);
-        light(px,py,16,i%3);
-        ctx.fillStyle='#a4ffcc';ctx.beginPath();ctx.arc(px,py,3,0,tau);ctx.fill();
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.scale(.66,.66);
         const qoder=name==='Qoder';
         const appIcon=qoder || name==='Google Antigravity';
         if(!appIcon){
-          ctx.fillStyle='#ffffff';ctx.beginPath();ctx.roundRect(x-43,y-43,86,86,21);ctx.fill();
+          ctx.fillStyle='#ffffff';ctx.beginPath();ctx.roundRect(-43,-43,86,86,21);ctx.fill();
         }
-        icon(images[i+2],x,y,qoder?124:appIcon?104:80);
-        labelAt(x,y+105,name,qoder?'#91fabc':'#e1f7e8',qoder?30:name.length>14?21:24);
+        icon(images[i+2],0,0,appIcon?108:80);
+        ctx.restore();
+        labelAt(x,y+66,name,'#d8e8e4',name.length>14?20:22);
       });
     }
     if(elapsed>=17 && elapsed<41.5)drawScenarios(ctx,elapsed-17,english,logo);
@@ -247,7 +245,6 @@ export function startFilm(root: HTMLElement) {
     if(devices>0){
       ctx.save();
       ctx.globalAlpha=devices;
-      labelAt(380,50,english?'Any device, anytime':'随时随地，多端接入','#ebfff4',30);
       const panel=(x:number,y:number,w:number,h:number,r:number,fill:string)=>{
         ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();
       };
@@ -336,11 +333,16 @@ export function startFilm(root: HTMLElement) {
     }
     ctx.globalAlpha=1;
     const chapter=starts.reduce((index,at,i)=>elapsed>=at?i:index,0);
+    const line = lines[chapter][chapter===3 ? scenarioIndex(elapsed-starts[3]) : 0];
+    if (captions[chapter].textContent !== line) captions[chapter].textContent = line;
+    if (currentChapter !== chapter) {
+      choices[currentChapter].setAttribute('aria-current','false');
+      currentChapter = chapter;
+      choices[chapter].setAttribute('aria-current','true');
+      title.textContent = choices[chapter].dataset.chapter!;
+    }
     captions.forEach((el,i)=>{
-      if(el.hidden !== (i!==chapter)){
-        el.hidden=i!==chapter;
-        buttons[i].setAttribute('aria-pressed',String(i===chapter));
-      }
+      if(el.hidden !== (i!==chapter)) el.hidden=i!==chapter;
     });
     range.value=String(elapsed);
     range.style.setProperty('--p',elapsed/duration*100+'%');
@@ -369,8 +371,34 @@ export function startFilm(root: HTMLElement) {
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(canvas);
   play.onclick=()=>{playing=!playing;sync()};
   root.querySelector<HTMLButtonElement>('[data-restart]')!.onclick=()=>{time=0;playing=true;draw(0);sync()};
-  buttons.forEach((button,i)=>button.onclick=()=>{
-    time=[0,7.4,13.1,playing?17.3:22.9,45.1,playing?47.3:50.8,55][i];draw(time);sync();
+  function closePicker() {
+    picker.open = false;
+    summary.focus({preventScroll:true});
+  }
+  choices.forEach((choice,i)=>choice.onclick=()=>{
+    time=[0,7.4,13.1,playing?17.3:22.9,45.1,playing?47.3:50.8,55][i];
+    draw(time);
+    sync();
+    closePicker();
+  });
+  picker.onkeydown=event=>{
+    if(event.key==='Escape' && picker.open) {
+      event.preventDefault();
+      closePicker();
+    }
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      event.preventDefault();
+      picker.open=true;
+      const index=Array.from(choices).findIndex(choice=>choice===document.activeElement);
+      const step=event.key==='ArrowDown'?1:-1;
+      choices[index<0?currentChapter:(index+step+choices.length)%choices.length].focus();
+    }
+  };
+  picker.addEventListener('focusout',event=>{
+    if(event.relatedTarget instanceof Node && !picker.contains(event.relatedTarget)) picker.open=false;
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(picker.open && !picker.contains(event.target as Node)) picker.open=false;
   });
   for(const img of [logo,slides,...images]) img.onload=()=>draw(time);
   range.oninput=()=>{playing=false;time=range.valueAsNumber;draw(time);sync()};
