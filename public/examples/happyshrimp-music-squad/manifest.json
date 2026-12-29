@@ -68,7 +68,7 @@
         "role": "leader",
         "name": "happyshrimp-music-leader",
         "url": "https://agentteams.cloud/skills/happyshrimp-music-squad/v1/happyshrimp-music-leader.zip",
-        "sha256": "1935b6fc52d333ac6f92fc5ea6f533481378b21c40013d9215c68e49ac7f8efb"
+        "sha256": "30b6ca1faa8586d8ae4b725aa4abd60bae7143642ac7f6bdd852668d398fed07"
       },
       {
         "role": "writer",
