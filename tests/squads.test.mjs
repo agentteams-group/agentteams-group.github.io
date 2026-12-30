@@ -13,7 +13,14 @@ test('the squad catalog links unique local templates and matching skills', () =>
     assert.match(id, /^[a-z][a-z0-9-]{0,47}$/);
     const manifest = read(id + '/manifest.json');
     assert.match(manifest.team.name, /^[a-z](?:[a-z0-9-]{0,8}[a-z0-9])?$/);
-    assert.ok(manifest.form.title);
+    // Manager discovery uses the catalog even when no client form is offered.
+    if (manifest.deploymentMode === 'manager-only') {
+      assert.ok(manifest.title);
+      assert.ok(manifest.managerDeployment.instructions.length);
+      assert.equal('form' in manifest, false);
+    } else {
+      assert.ok(manifest.form.title);
+    }
     assert.deepEqual(manifest.agents.map(a => a.role).sort(), manifest.skills.map(s => s.role).sort());
     for (const skill of manifest.skills) assert.ok(existsSync(new URL(id + '/' + skill.path, base)));
     if (id === 'development-squad') {
@@ -116,7 +123,11 @@ test('music template ships an executable producer and independent role packages'
   const base = new URL('../public/examples/' + id + '/', import.meta.url);
   const read = file => readFileSync(new URL(file, base));
   assert.ok(JSON.parse(read('../squads.json')).squads.includes(id));
-  const { agents, skills, managerDeployment } = JSON.parse(read('manifest.json'));
+  const manifest = JSON.parse(read('manifest.json'));
+  assert.equal(manifest.deploymentMode, 'manager-only');
+  assert.equal(manifest.title, 'HappyShrimp 音乐小队');
+  assert.equal(manifest.team.name, 'music-team');
+  const { agents, skills, managerDeployment } = manifest;
   assert.deepEqual(agents.map(a => a.role), ['leader', 'writer', 'producer']);
   for (const { role, name, path } of skills) {
     const pkg = managerDeployment.rolePackages.find(p => p.role === role);

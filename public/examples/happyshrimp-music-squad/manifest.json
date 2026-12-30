@@ -1,20 +1,8 @@
 {
-  "version": "1.0.0",
-  "form": {
-    "title": "部署 HappyShrimp 音乐小队",
-    "description": "音乐总监、词曲策划和制作人协作，支持原创配乐、歌曲及局部改歌。部署后需为制作人配置百炼北京业务空间和已开通 HappyShrimp 2.0 的 API Key。",
-    "submitLabel": "一键部署",
-    "fields": [
-      {
-        "key": "name",
-        "label": "小队标识"
-      },
-      {
-        "key": "model",
-        "label": "统一对话模型（选填）"
-      }
-    ]
-  },
+  "version": "1.0.1",
+  "title": "HappyShrimp 音乐小队",
+  "description": "音乐总监、词曲策划和制作人协作，支持原创配乐、歌曲及局部改歌。部署后需为制作人配置百炼北京业务空间和已开通 HappyShrimp 2.0 的 API Key。",
+  "deploymentMode": "manager-only",
   "team": {
     "name": "music-team"
   },
